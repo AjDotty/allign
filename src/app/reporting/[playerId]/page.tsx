@@ -35,7 +35,10 @@ type Descriptions = { volume: string; efficiency: string; impact: string; overal
 
 async function callAnthropicAPI(prompt: string): Promise<Descriptions | null> {
   const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) return null
+  if (!apiKey) {
+    console.error('[AI Report] ANTHROPIC_API_KEY is not set')
+    return null
+  }
 
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -52,7 +55,11 @@ async function callAnthropicAPI(prompt: string): Promise<Descriptions | null> {
       }),
     })
 
-    if (!res.ok) return null
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '(unreadable)')
+      console.error(`[AI Report] Anthropic API error ${res.status}: ${errBody}`)
+      return null
+    }
 
     const data = await res.json()
     const text = data.content
@@ -61,7 +68,8 @@ async function callAnthropicAPI(prompt: string): Promise<Descriptions | null> {
       .join('')
     const clean = text.replace(/^```json\n?/, '').replace(/\n?```$/, '').trim()
     return JSON.parse(clean)
-  } catch {
+  } catch (err) {
+    console.error('[AI Report] Unexpected error:', err)
     return null
   }
 }

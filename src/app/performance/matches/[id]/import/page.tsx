@@ -30,6 +30,13 @@ type MatchedEvent = {
   grade: number | null
   playerName: string
   assignedPlayerId: string | null
+  shirtNumber: number | null
+  subCategory: string
+  attackingThird: boolean
+  defensiveThird: boolean
+  isHvDef: boolean
+  isBigChance: boolean
+  isGoal: boolean
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -68,26 +75,59 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-// Format: New Playlist - 05 - 34m03s - 1.mp4  (space-dash-space separator)
+// Format: New Playlist - 01 - 0m00s - 1.9.LBP.AT.mp4
 function parseClipFilename(filename: string) {
-  const withoutExt = filename.replace('.mp4', '').replace(/__\d+_$/, '')
-
-  // Split on ' - ' (space dash space) — actual Metrica export format
+  const withoutExt = filename.replace('.mp4', '')
   const parts = withoutExt.split(' - ')
 
   console.log('[Parse]', filename, '→ parts:', parts)
 
   // parts[0] = playlist name
-  // parts[1] = event number (05, 04 etc)
-  // parts[2] = timestamp (34m03s)
-  // parts[3] = grade (1, 0, -1, 2)
+  // parts[1] = event number
+  // parts[2] = timestamp
+  // parts[3] = description: [grade].[shirt].[subcat].[flags]
 
   const eventNum = parseInt(parts[1]?.trim() || '0')
-  const gradeStr = parts[3]?.trim() || ''
-  const grade = gradeStr !== '' ? parseInt(gradeStr.replace('+', '')) : null
-  const isValidGrade = grade !== null && [-1, 0, 1, 2].includes(grade)
+  const description = parts[3]?.trim() || ''
+  const descParts = description.split('.')
 
-  return { eventNum, grade, isValidGrade }
+  const grade = parseInt(descParts[0] || '0')
+  const isValidGrade = [-1, 0, 1, 2].includes(grade)
+  const shirtNumber = parseInt(descParts[1] || '0')
+  const subCatCode = descParts[2]?.trim() || ''
+  const flagsStr = descParts[3]?.trim() || ''
+
+  const subCatMap: Record<string, string> = {
+    // Pass
+    'SAF': 'Safety Pass', 'FWD': 'Forward Pass', 'SWT': 'Switch',
+    'CRS': 'Cross', 'THR': 'Through Ball', 'PRG': 'Progressive Pass',
+    'LBP': 'Line-Breaking Pass',
+    // Dribble
+    'DSP': 'Dribble into Space', 'PDR': 'Progressive Dribble',
+    'DUP': 'Dribble Under Pressure', 'SKL': 'Skill Move',
+    // Carry
+    'HLD': 'Holding Carry', 'CAT': 'Carry into Attacking Third',
+    'PRC': 'Progressive Carry', 'CUP': 'Carry Under Pressure',
+    // Shot
+    'BLK': 'Blocked Shot', 'OFF': 'Shot Off Target', 'HDR': 'Header',
+    'ONT': 'Shot on Target', 'BCH': 'Big Chance',
+    // Defensive
+    'CLR': 'Clearance', 'AER': 'Aerial Duel', 'BLO': 'Block',
+    'TCK': 'Tackle', 'INT': 'Interception', 'HVD': 'High Value Defensive Action',
+  }
+
+  const subCategory = subCatMap[subCatCode] || subCatCode
+
+  const attackingThird = flagsStr.includes('AT')
+  const defensiveThird = flagsStr.includes('DT')
+  const isHvDef = flagsStr.includes('H')
+  const isBigChance = flagsStr.includes('B')
+  const isGoal = flagsStr.includes('G')
+
+  return {
+    eventNum, grade, isValidGrade, shirtNumber, subCategory,
+    attackingThird, defensiveThird, isHvDef, isBigChance, isGoal,
+  }
 }
 
 function gradeBadgeStyle(grade: number | null): React.CSSProperties {
@@ -377,49 +417,12 @@ export default function ImportPage() {
         return
       }
 
-      // ── Debug logging ────────────────────────────────────────────────────
-      console.log('[Import] Raw clip names:', clipFiles.map(c => c.name))
-
-      clipFiles.forEach(clip => {
-        const cleaned = clip.name.replace(/__\d+_(?=\.mp4$)/, '')
-        const withoutExt = cleaned.replace('.mp4', '')
-        const parts = withoutExt.split('_-_')
-        const eventNum = parseInt(parts[1]?.trim() || '0')
-        const gradeStr = parts[3]?.trim() || ''
-        const grade = gradeStr !== '' ? parseInt(gradeStr.replace('+', '')) : null
-        console.log('[Import] Clip:', clip.name, '→ parts:', parts, '→ eventNum:', eventNum, '→ grade:', grade)
-      })
-
       console.log('[Import] XML IDs:', xmlEvents.map(e => ({ xmlId: e.xmlId, code: e.code })))
 
-      xmlEvents.forEach(event => {
-        const intXmlId = parseInt(event.xmlId)
-        clipFiles.forEach(clip => {
-          const parsed = parseClipFilename(clip.name)
-          console.log(`[Import] Matching event ${intXmlId} vs clip eventNum ${parsed.eventNum} → ${intXmlId === parsed.eventNum ? 'MATCH' : 'no match'}`)
-        })
-      })
-      // ── End debug ─────────────────────────────────────────────────────────
-
-      const resolvePlayerId = (name: string): string | null => {
-        if (!name) return null
-        return lineup.find(p =>
-          p.player.name.toLowerCase().trim() === name.toLowerCase().trim()
-        )?.player_id ?? null
+      const resolvePlayerByShirt = (shirtNumber: number): string | null => {
+        if (!shirtNumber) return null
+        return lineup.find(p => p.player.shirt_number === shirtNumber)?.player_id ?? null
       }
-
-      // ── Player resolution debug ───────────────────────────────────────────
-      console.log('[Import] Lineup players:', lineup.map(l => ({
-        player_id: l.player_id,
-        name: l.player.name,
-      })))
-
-      xmlEvents.forEach(event => {
-        console.log('[Import] Event player name from XML:', JSON.stringify(event.playerName))
-        const resolved = resolvePlayerId(event.playerName)
-        console.log('[Import] Resolved player_id:', resolved)
-      })
-      // ── End player resolution debug ───────────────────────────────────────
 
       const matched: MatchedEvent[] = xmlEvents.map(event => {
         const matchedClip = clipFiles.find(clip => {
@@ -427,13 +430,20 @@ export default function ImportPage() {
           return parsed.eventNum === parseInt(event.xmlId || '0')
         })
         const parsedClip = matchedClip ? parseClipFilename(matchedClip.name) : null
-        const assignedPlayerId = resolvePlayerId(event.playerName)
+        const assignedPlayerId = parsedClip ? resolvePlayerByShirt(parsedClip.shirtNumber) : null
         return {
           ...event,
           clip: matchedClip ?? null,
           matched: !!matchedClip,
           grade: parsedClip?.isValidGrade ? parsedClip.grade : null,
           assignedPlayerId,
+          shirtNumber: parsedClip?.shirtNumber ?? null,
+          subCategory: parsedClip?.subCategory ?? '',
+          attackingThird: parsedClip?.attackingThird ?? false,
+          defensiveThird: parsedClip?.defensiveThird ?? false,
+          isHvDef: parsedClip?.isHvDef ?? false,
+          isBigChance: parsedClip?.isBigChance ?? false,
+          isGoal: parsedClip?.isGoal ?? false,
         }
       })
 
@@ -499,17 +509,17 @@ export default function ImportPage() {
         organisation_id: organisationId,
         player_id: selectedPlayers[event.xmlId] || null,
         event_type: mapCodeToEventType(event.code),
-        event_sub_category: event.code,
-        difficulty_weight: difficultyWeights[event.code] ?? 1.0,
+        event_sub_category: event.subCategory || event.code,
+        difficulty_weight: difficultyWeights[event.subCategory || event.code] ?? 1.0,
         completed: true,
         grade: event.grade ?? 0,
         timestamp_seconds: event.startSeconds,
         clip_url: clipUrl || null,
-        attacking_third: false,
-        is_defensive_third: false,
-        is_big_chance: false,
-        is_hv_def: event.code === 'HV Defensive Action' || event.code === 'Interception',
-        is_goal: false,
+        attacking_third: event.attackingThird,
+        is_defensive_third: event.defensiveThird,
+        is_big_chance: event.isBigChance,
+        is_hv_def: event.isHvDef || event.code === 'HV Defensive Action',
+        is_goal: event.isGoal,
       })
 
       if (insertErr) {
@@ -683,11 +693,11 @@ export default function ImportPage() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: '#F9FAFB', borderBottom: '1px solid #E5E7EB', position: 'sticky', top: 0 }}>
-                      {['#', 'Time', 'Code', 'Grade', 'Clip', 'Player'].map(h => (
+                      {['#', 'Time', 'Code', 'Grade', 'Shirt', 'Sub-Cat', 'Flags', 'Clip', 'Player'].map(h => (
                         <th key={h} style={{
                           padding: '10px 12px', textAlign: 'left', fontSize: '11px',
                           fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase',
-                          letterSpacing: '0.05em', background: '#F9FAFB',
+                          letterSpacing: '0.05em', background: '#F9FAFB', whiteSpace: 'nowrap',
                         }}>
                           {h}
                         </th>
@@ -726,6 +736,33 @@ export default function ImportPage() {
                           <span style={gradeBadgeStyle(event.grade)}>
                             {gradeLabel(event.grade)}
                           </span>
+                        </td>
+                        {/* Shirt # */}
+                        <td style={{ padding: '10px 12px', color: '#111111', fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                          {event.matched && event.shirtNumber ? `#${event.shirtNumber}` : <span style={{ color: '#9CA3AF' }}>—</span>}
+                        </td>
+                        {/* Sub-category */}
+                        <td style={{ padding: '10px 12px', color: '#6B7280', fontSize: '12px', whiteSpace: 'nowrap' }}>
+                          {event.matched && event.subCategory
+                            ? event.subCategory
+                            : <span style={{ color: '#9CA3AF' }}>—</span>}
+                        </td>
+                        {/* Flags */}
+                        <td style={{ padding: '10px 12px' }}>
+                          {event.matched ? (
+                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                              {event.attackingThird && <span style={{ background: '#DBEAFE', color: '#1D4ED8', fontSize: '10px', fontWeight: 600, padding: '1px 5px', borderRadius: '4px' }}>AT</span>}
+                              {event.defensiveThird && <span style={{ background: '#FEE2E2', color: '#B91C1C', fontSize: '10px', fontWeight: 600, padding: '1px 5px', borderRadius: '4px' }}>DT</span>}
+                              {event.isHvDef && <span style={{ background: '#F3F4F6', color: '#374151', fontSize: '10px', fontWeight: 600, padding: '1px 5px', borderRadius: '4px' }}>HV</span>}
+                              {event.isBigChance && <span style={{ background: '#FEF3C7', color: '#92400E', fontSize: '10px', fontWeight: 600, padding: '1px 5px', borderRadius: '4px' }}>BCH</span>}
+                              {event.isGoal && <span style={{ background: '#D1FAE5', color: '#065F46', fontSize: '10px', fontWeight: 600, padding: '1px 5px', borderRadius: '4px' }}>GLL</span>}
+                              {!event.attackingThird && !event.defensiveThird && !event.isHvDef && !event.isBigChance && !event.isGoal && (
+                                <span style={{ color: '#9CA3AF', fontSize: '11px' }}>—</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#9CA3AF', fontSize: '12px' }}>—</span>
+                          )}
                         </td>
                         {/* Clip match */}
                         <td style={{ padding: '10px 12px' }}>
