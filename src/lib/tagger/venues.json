@@ -1,0 +1,17 @@
+{
+  "_note": "Real pitch sizes in metres. length = goal to goal, width = touchline to touchline. Replace the placeholder numbers with measured ones.",
+  "half-pitch": {
+    "name": "Half pitch (played across a full-size pitch)",
+    "length_m": 68,
+    "width_m": 52.5,
+    "format": "9v9",
+    "confirmed": false
+  },
+  "bobby-moore-9v9": {
+    "name": "Bobby Moore 9v9",
+    "length_m": 73,
+    "width_m": 46,
+    "format": "9v9",
+    "confirmed": false
+  }
+}

@@ -11,6 +11,7 @@ import {
   Users,
   FileText,
   Home,
+  Tags,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -51,6 +52,7 @@ const NAV: NavSection[] = [
     items: [
       { label: 'Matches', href: '/performance/matches', icon: <Trophy size={iconSize} /> },
       { label: 'Players', href: '/performance/players', icon: <Users size={iconSize} /> },
+      { label: 'Tagger',  href: '/tagger',              icon: <Tags size={iconSize} /> },
     ],
   },
   {

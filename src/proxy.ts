@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const protectedPaths = ['/training', '/dashboard', '/performance', '/reporting']
+const protectedPaths = ['/training', '/dashboard', '/performance', '/reporting', '/tagger']
 const authPaths = ['/login', '/signup']
 
 export async function proxy(request: NextRequest) {

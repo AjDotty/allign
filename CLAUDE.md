@@ -14,7 +14,7 @@
 
 ## Auth
 - Always use `getUser()` — never `getSession()` in server contexts
-- Protected routes: `/training`, `/dashboard`, `/performance`, `/reporting`
+- Protected routes: `/training`, `/dashboard`, `/performance`, `/reporting`, `/tagger`
 - Auth-only routes: `/login`, `/signup`
 
 ## Schema — Key Tables
