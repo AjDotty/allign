@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { AreaChart, Area, Tooltip } from 'recharts'
 import type { VeiMatchRow } from './PlayerTabs'
 
@@ -126,8 +126,19 @@ const DEFENSIVE: MetricDef[] = [
   { label: 'Carry Grade',      key: 'carryGrade' },
 ]
 
-export default function AttributeStats({ matchRows }: { matchRows: VeiMatchRow[] }) {
-  const [activeTab, setActiveTab] = useState<'attacking' | 'defensive'>('attacking')
+export default function AttributeStats({
+  matchRows,
+  defaultTab,
+}: {
+  matchRows: VeiMatchRow[]
+  defaultTab?: 'attacking' | 'defensive'
+}) {
+  const [activeTab, setActiveTab] = useState<'attacking' | 'defensive'>(defaultTab ?? 'attacking')
+
+  // When the parent selects a different radar dimension, sync the tab
+  useEffect(() => {
+    if (defaultTab) setActiveTab(defaultTab)
+  }, [defaultTab])
 
   // Valid rows oldest → newest for sparklines; matchRows is newest-first
   const validRows = matchRows.filter((r) => r.isValid).slice().reverse()
@@ -201,6 +212,9 @@ export default function AttributeStats({ matchRows }: { matchRows: VeiMatchRow[]
           const avg = vals.length > 0 ? mean(vals) : null
           const recentValue =
             recent && typeof recent[key] === 'number' ? (recent[key] as number) : null
+
+          // No data at all for this metric — hide the card
+          if (avg === null && recentValue === null) return null
 
           return (
             <StatCard

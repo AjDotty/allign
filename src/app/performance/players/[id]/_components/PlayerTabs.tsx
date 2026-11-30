@@ -5,12 +5,31 @@ import Link from 'next/link'
 import PlayerRadarChart, { type RadarDimension } from './RadarChart'
 import VEITrendChart, { type ChartPoint } from './VEITrendChart'
 import CompareModal, { type ComparePlayer } from './CompareModal'
-import ClipsTab, { type Clip } from './ClipsTab'
 import KPICards from './KPICards'
 import AttributeStats from './AttributeStats'
-import { RadialBarChart, RadialBar, ResponsiveContainer } from 'recharts'
+import { type Clip } from './ClipsTab'
+import PitchMap from './PitchMap'
+import EventsTable from './EventsTable'
+import { type ViewType } from './ViewSelector'
+import YoungPlayerView from './YoungPlayerView'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+export type MatchEventRow = {
+  id: string
+  matchId: string
+  eventType: string
+  eventSubCategory: string | null
+  grade: number
+  completed: boolean | null
+  isGoal: boolean | null
+  isBigChance: boolean | null
+  isHvDef: boolean | null
+  attackingThird: boolean | null
+  isDefensiveThird: boolean | null
+  timestampSeconds: number | null
+  clipUrl: string | null
+}
 
 export type VeiMatchRow = {
   matchId: string
@@ -52,7 +71,6 @@ export type PlayerProfile = {
   matchesIncluded: number
 }
 
-
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function fmt1(n: number | null): string {
@@ -71,7 +89,6 @@ function formatDateShort(iso: string): string {
     day: 'numeric', month: 'short',
   })
 }
-
 
 function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd']
@@ -92,59 +109,67 @@ function metricColor(value: number | null, avg: number | null): string {
   return '#6B7280'
 }
 
-// ─── Radial gauge ─────────────────────────────────────────────────────────────
+// Radar dimensions that map to the Attacking stats tab
+const ATTACKING_DIMS = new Set(['Finisher', 'Creator', 'Progressor'])
 
-function VEIGauge({ value, label, max = 10 }: { value: number | null; label: string; max?: number }) {
-  const pct = value !== null ? Math.min((value / max) * 100, 100) : 0
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-      <div style={{ position: 'relative', width: '120px', height: '80px' }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <RadialBarChart
-            cx="50%" cy="90%"
-            innerRadius="70%" outerRadius="100%"
-            startAngle={180} endAngle={0}
-            data={[{ value: pct }]}
-          >
-            <RadialBar
-              dataKey="value"
-              fill="#111111"
-              cornerRadius={4}
-              background={{ fill: '#F3F4F6' }}
-            />
-          </RadialBarChart>
-        </ResponsiveContainer>
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, textAlign: 'center' }}>
-          <span style={{ fontSize: '22px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
-            {value !== null ? value.toFixed(1) : '—'}
-          </span>
-        </div>
-      </div>
-      <div style={{ fontSize: '11px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-        {label}
-      </div>
-    </div>
-  )
+const ALL_RADAR_DIMS = ['Finisher', 'Creator', 'Progressor', 'Disruptor', 'Security']
+
+// One-sentence context for the attribute drill-down in player view
+function radarSentence(dim: string, profile: PlayerProfile | null, orgAvg: PlayerProfile | null): string {
+  if (!profile || !orgAvg) return ''
+  const keyMap: Record<string, keyof PlayerProfile> = {
+    Finisher: 'finisher', Creator: 'creator', Progressor: 'progressor',
+    Disruptor: 'disruptor', Security: 'security',
+  }
+  const key = keyMap[dim]
+  if (!key) return ''
+  const diff = (profile[key] as number) - (orgAvg[key] as number)
+  if (diff > 10)  return 'One of your strongest attributes — well above the position average.'
+  if (diff > 0)   return 'Slightly above the position average — solid ground to build on.'
+  if (diff > -10) return 'Close to the position average — focus on the stats below to edge ahead.'
+  return 'A development area — below the position average. The stats below show where to concentrate.'
+}
+
+// 1-2 dimensions furthest below position average (empty if nothing below avg)
+function computeFocusAreas(profile: PlayerProfile | null, orgAvg: PlayerProfile | null): string[] {
+  if (!profile || !orgAvg) return []
+  const diffs = ALL_RADAR_DIMS.map(name => {
+    const key = name.toLowerCase() as keyof PlayerProfile
+    return { name, diff: (profile[key] as number) - (orgAvg[key] as number) }
+  })
+  return diffs.filter(d => d.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 2).map(d => d.name)
+}
+
+// Shared card style
+const card: React.CSSProperties = {
+  border: '1px solid #E5E7EB',
+  borderRadius: '10px',
+  background: '#FFFFFF',
+  marginBottom: '20px',
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function PlayerTabs({
   matchRows,
-  eventStats,
   profile,
   orgAvgProfile,
-  totalMatches,
   avgVei,
   peakVei,
   positionGroupRank,
   positionGroupTotal,
   peers,
   currentPlayer,
-  clips,
   squadAvg,
+  matchEvents,
+  viewType = 'coach',
+  // kept in interface so page.tsx doesn't need changing
+  eventStats: _eventStats,
+  totalMatches: _totalMatches,
+  clips: _clips,
 }: {
   matchRows: VeiMatchRow[]
+  matchEvents: MatchEventRow[]
   eventStats: EventStat[]
   profile: PlayerProfile | null
   orgAvgProfile: PlayerProfile | null
@@ -157,22 +182,24 @@ export default function PlayerTabs({
   currentPlayer: ComparePlayer
   clips: Clip[]
   squadAvg: { vei: number | null; volume: number | null; efficiency: number | null; impact: number | null }
+  viewType?: ViewType
 }) {
-  const [tab, setTab] = useState<'overview' | 'attributes' | 'performance' | 'clips'>('overview')
   const [showCompare, setShowCompare] = useState(false)
+  const [showIncomplete, setShowIncomplete] = useState(false)
+  const [selectedRadarDim, setSelectedRadarDim] = useState<string | null>(null)
+  const [eventsOpen, setEventsOpen] = useState(false)
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [focusOverride, setFocusOverride] = useState<string[] | null>(null)
+  const [editingFocus, setEditingFocus] = useState(false)
 
-  const tabStyle = (active: boolean): React.CSSProperties => ({
-    background: 'none', border: 'none', cursor: 'pointer',
-    fontFamily: 'inherit', fontSize: '14px',
-    fontWeight: active ? 700 : 500,
-    color: active ? '#111111' : '#6B7280',
-    padding: '0 0 10px 0', marginRight: '24px',
-    borderBottom: active ? '2px solid #111111' : '2px solid transparent',
-    outline: 'none',
-    transition: 'color 0.15s, border-color 0.15s',
-  })
+  function handleRadarClick(dim: string) {
+    setSelectedRadarDim(prev => prev === dim ? null : dim)
+  }
 
-  // Radar data
+  // Incomplete filtering (for match table only)
+  const visibleMatchRows = showIncomplete ? matchRows : matchRows.filter(r => r.isValid)
+
+  // Radar
   const radarData: RadarDimension[] = [
     { dimension: 'Finisher',   value: profile?.finisher ?? 0,   avg: orgAvgProfile?.finisher ?? 50 },
     { dimension: 'Creator',    value: profile?.creator ?? 0,    avg: orgAvgProfile?.creator ?? 50 },
@@ -181,7 +208,7 @@ export default function PlayerTabs({
     { dimension: 'Security',   value: profile?.security ?? 0,   avg: orgAvgProfile?.security ?? 50 },
   ]
 
-  // Chart data (valid rows only, oldest first)
+  // Chart data (valid rows only, oldest → newest)
   const validRows = matchRows.filter(r => r.isValid && r.veiIndex !== null)
   const chartData: ChartPoint[] = validRows
     .slice()
@@ -193,14 +220,15 @@ export default function PlayerTabs({
       date: formatDate(r.date),
     }))
 
-  // Key event stats
-  const totalGoals = eventStats.reduce((sum, e) => sum + e.goals, 0)
-
-  // Performance tab derived values
+  // Past-matches derived values
   const validVeis = validRows.map(r => r.veiIndex as number)
   const last3Valid = validRows.slice(0, 3)
-  const last3Avg = last3Valid.length > 0 ? last3Valid.reduce((s, r) => s + (r.veiIndex ?? 0), 0) / last3Valid.length : null
-  const bestMatchRow = validRows.length > 0 ? validRows.reduce((b, r) => ((r.veiIndex ?? 0) > (b.veiIndex ?? 0) ? r : b), validRows[0]) : null
+  const last3Avg = last3Valid.length > 0
+    ? last3Valid.reduce((s, r) => s + (r.veiIndex ?? 0), 0) / last3Valid.length
+    : null
+  const bestMatchRow = validRows.length > 0
+    ? validRows.reduce((b, r) => ((r.veiIndex ?? 0) > (b.veiIndex ?? 0) ? r : b), validRows[0])
+    : null
   const consistency = validVeis.length >= 2 ? Math.max(0, 10 - stdDev(validVeis)) : null
 
   let seasonArrow: { sym: string; color: string } | null = null
@@ -222,177 +250,351 @@ export default function PlayerTabs({
     return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null
   })()
 
+  // Match selector options for pitch map (complete matches, newest first)
+  const completeMatches = matchRows.filter(r => r.isValid)
+
+  // Events filtered to selected match
+  const pitchEvents = matchEvents.filter(e => !selectedMatchId || e.matchId === selectedMatchId)
+
+  // Focus areas for player view
+  const computedFocus = computeFocusAreas(profile, orgAvgProfile)
+  const activeFocus = focusOverride ?? computedFocus
+
+  // ── Young player view ────────────────────────────────────────────────────
+  if (viewType === 'young') {
+    return (
+      <div style={card}>
+        <div style={{ padding: '24px' }}>
+          <YoungPlayerView
+            playerName={currentPlayer.playerName}
+            profile={profile}
+            matchEvents={matchEvents}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       <style>{`
-        @keyframes tabFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-        .tab-content { animation: tabFade 0.15s ease; }
         .stat-card { transition: box-shadow 0.15s; }
         .stat-card:hover { box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+        .section-fade { animation: sectionFade 0.18s ease; }
+        @keyframes sectionFade {
+          from { opacity: 0; transform: translateY(5px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
       `}</style>
 
-      {/* Tab bar + compare button */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '1px solid #E5E7EB', marginBottom: '24px' }}>
-        <div style={{ display: 'flex' }}>
-          <button type="button" onClick={() => setTab('overview')} style={tabStyle(tab === 'overview')}>Overview</button>
-          <button type="button" onClick={() => setTab('attributes')} style={tabStyle(tab === 'attributes')}>Attributes</button>
-          <button type="button" onClick={() => setTab('performance')} style={tabStyle(tab === 'performance')}>
-            Performance
-            {totalMatches > 0 && (
-              <span style={{ marginLeft: '5px', background: '#F3F4F6', color: '#6B7280', fontSize: '11px', fontWeight: 500, borderRadius: '9999px', padding: '1px 6px' }}>
-                {totalMatches}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => setTab('clips')} style={tabStyle(tab === 'clips')}>
-            Clips
-            {clips.length > 0 && (
-              <span style={{ marginLeft: '5px', background: '#F3F4F6', color: '#6B7280', fontSize: '11px', fontWeight: 500, borderRadius: '9999px', padding: '1px 6px' }}>
-                {clips.length}
-              </span>
-            )}
-          </button>
+      {/* ── (1) Summary ──────────────────────────────────────────────────────── */}
+      <div style={card}>
+        <div style={{ padding: '24px' }}>
+          <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+
+            {/* Left: VEI + sub-score sparklines */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <KPICards matchRows={matchRows} columns={2} />
+            </div>
+
+            {/* Divider */}
+            <div style={{ width: '1px', background: '#E5E7EB', alignSelf: 'stretch', flexShrink: 0 }} />
+
+            {/* Right: Radar chart */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {profile ? (
+                <>
+                  <PlayerRadarChart
+                    data={radarData}
+                    size={260}
+                    selectedDimension={selectedRadarDim}
+                    onDimensionClick={handleRadarClick}
+                  />
+                  {/* Legend */}
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ width: '16px', height: '2px', background: '#111111', borderRadius: '2px' }} />
+                      <span style={{ fontSize: '11px', color: '#6B7280' }}>Player</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ width: '16px', height: '2px', background: '#D1D5DB', borderRadius: '2px', borderTop: '2px dashed #D1D5DB' }} />
+                      <span style={{ fontSize: '11px', color: '#6B7280' }}>Position avg</span>
+                    </div>
+                  </div>
+                  {!selectedRadarDim && viewType !== 'player' && (
+                    <div style={{ textAlign: 'center', fontSize: '11px', color: '#9CA3AF', marginTop: '8px' }}>
+                      Click a label to drill into stats
+                    </div>
+                  )}
+                  {viewType === 'player' && (
+                    <div style={{ marginTop: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Focus areas
+                        </span>
+                        {editingFocus ? (
+                          <>
+                            {ALL_RADAR_DIMS.map(dim => {
+                              const active = (focusOverride ?? computedFocus).includes(dim)
+                              return (
+                                <button
+                                  key={dim}
+                                  type="button"
+                                  onClick={() => {
+                                    const cur = focusOverride ?? computedFocus
+                                    if (active) setFocusOverride(cur.filter(d => d !== dim))
+                                    else if (cur.length < 2) setFocusOverride([...cur, dim])
+                                  }}
+                                  style={{
+                                    padding: '3px 10px', borderRadius: '9999px',
+                                    border: `1.5px solid ${active ? '#111111' : '#E5E7EB'}`,
+                                    background: active ? '#111111' : '#FFFFFF',
+                                    color: active ? '#FFFFFF' : '#6B7280',
+                                    fontSize: '12px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
+                                  }}
+                                >
+                                  {dim}
+                                </button>
+                              )
+                            })}
+                            <button type="button" onClick={() => setEditingFocus(false)} style={{ fontSize: '11px', color: '#6B7280', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>Done</button>
+                          </>
+                        ) : activeFocus.length > 0 ? (
+                          <>
+                            {activeFocus.map(dim => (
+                              <span key={dim} style={{ padding: '3px 10px', borderRadius: '9999px', background: '#111111', color: '#FFFFFF', fontSize: '12px', fontWeight: 500 }}>
+                                {dim}
+                              </span>
+                            ))}
+                            <button type="button" onClick={() => setEditingFocus(true)} style={{ fontSize: '11px', color: '#9CA3AF', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>Edit</button>
+                          </>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: '12px', color: '#16a34a', fontWeight: 500 }}>Above average in every area — great shape.</span>
+                            <button type="button" onClick={() => setEditingFocus(true)} style={{ fontSize: '11px', color: '#9CA3AF', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>Set focus</button>
+                          </>
+                        )}
+                      </div>
+                      <div style={{ textAlign: 'center', fontSize: '11px', color: '#9CA3AF', marginTop: '8px' }}>
+                        Tap a label to see your stats
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '260px', color: '#9CA3AF', fontSize: '13px' }}>
+                  No profile data yet — compute VEI to generate
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Attribute stats panel — expands below the 2-col row */}
+          {selectedRadarDim && (
+            <div className="section-fade" style={{ borderTop: '1px solid #E5E7EB', paddingTop: '20px', marginTop: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: viewType === 'player' ? '8px' : '16px' }}>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#111111' }}>{selectedRadarDim}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRadarDim(null)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px', color: '#9CA3AF', lineHeight: 1, padding: '2px 6px', fontFamily: 'inherit' }}
+                >
+                  ✕
+                </button>
+              </div>
+              {viewType === 'player' && (
+                <p style={{ fontSize: '13px', color: '#6B7280', marginBottom: '16px', marginTop: 0, lineHeight: 1.5 }}>
+                  {radarSentence(selectedRadarDim, profile, orgAvgProfile)}
+                </p>
+              )}
+              <AttributeStats
+                matchRows={matchRows}
+                defaultTab={ATTACKING_DIMS.has(selectedRadarDim) ? 'attacking' : 'defensive'}
+              />
+            </div>
+          )}
         </div>
-        {peers.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowCompare(true)}
-            style={{ marginBottom: '10px', padding: '6px 14px', borderRadius: '8px', border: '1px solid #E5E7EB', background: '#FFFFFF', color: '#111111', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
-          >
-            Compare
-          </button>
-        )}
       </div>
 
-      {/* ── Tab 1: Overview ── */}
-      {tab === 'overview' && (
-        <div className="tab-content">
-          {/* Radar chart */}
-          <div style={{ marginBottom: '24px' }}>
-            {profile ? (
-              <>
-                <PlayerRadarChart data={radarData} size={280} />
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '16px', height: '2px', background: '#111111', borderRadius: '2px' }} />
-                    <span style={{ fontSize: '11px', color: '#6B7280' }}>Player</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '16px', height: '2px', background: '#D1D5DB', borderRadius: '2px', borderTop: '2px dashed #D1D5DB' }} />
-                    <span style={{ fontSize: '11px', color: '#6B7280' }}>Position avg</span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '48px 0', color: '#9CA3AF', fontSize: '14px' }}>
-                No profile data yet — compute VEI to generate
-              </div>
+      {/* ── (2) Pitch map ─────────────────────────────────────────────────────── */}
+      <div style={card}>
+        {/* Section header */}
+        <div style={{
+          padding: '18px 24px', borderBottom: '1px solid #E5E7EB',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        }}>
+          <div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#111111' }}>Pitch Map</div>
+            <div style={{ fontSize: '12px', color: '#9CA3AF', marginTop: '2px' }}>Event locations by match</div>
+          </div>
+          <select
+            value={selectedMatchId ?? ''}
+            onChange={e => setSelectedMatchId(e.target.value || null)}
+            style={{
+              fontSize: '12px', color: '#111111', fontFamily: 'inherit',
+              border: '1px solid #E5E7EB', borderRadius: '8px',
+              padding: '6px 10px', background: '#FFFFFF', cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            <option value="">All matches</option>
+            {completeMatches.map(r => (
+              <option key={r.matchId} value={r.matchId}>
+                vs {r.opponent} · {formatDateShort(r.date)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Pitch map */}
+        <div style={{ padding: '24px' }}>
+          <PitchMap events={pitchEvents} />
+        </div>
+      </div>
+
+      {/* ── (3) View all events ───────────────────────────────────────────────── */}
+      {viewType === 'coach' && <div style={card}>
+        <button
+          type="button"
+          onClick={() => setEventsOpen(o => !o)}
+          style={{
+            width: '100%', padding: '18px 24px',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            background: 'transparent', border: 'none', cursor: 'pointer',
+            textAlign: 'left', fontFamily: 'inherit',
+            borderBottom: eventsOpen ? '1px solid #E5E7EB' : 'none',
+          }}
+        >
+          <span style={{ fontSize: '14px', fontWeight: 700, color: '#111111' }}>View all events</span>
+          <span style={{
+            fontSize: '20px', color: '#9CA3AF', lineHeight: 1, display: 'inline-block',
+            transform: eventsOpen ? 'rotate(45deg)' : 'none',
+            transition: 'transform 0.18s ease',
+          }}>+</span>
+        </button>
+
+        {eventsOpen && (
+          <div className="section-fade" style={{ padding: '0 24px 24px' }}>
+            <EventsTable events={pitchEvents} />
+          </div>
+        )}
+      </div>}
+
+      {/* ── (4) Past matches ──────────────────────────────────────────────────── */}
+      <div style={{ ...card, marginBottom: 0 }}>
+        {/* Section header */}
+        <div style={{
+          padding: '18px 24px', borderBottom: '1px solid #E5E7EB',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        }}>
+          <div style={{ fontSize: '14px', fontWeight: 700, color: '#111111' }}>Past Matches</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <label style={{
+              display: 'flex', alignItems: 'center', gap: '5px',
+              cursor: 'pointer', fontSize: '12px', color: '#6B7280',
+              fontFamily: 'inherit', userSelect: 'none',
+            }}>
+              <input
+                type="checkbox"
+                checked={showIncomplete}
+                onChange={e => setShowIncomplete(e.target.checked)}
+                style={{ cursor: 'pointer', accentColor: '#111111' }}
+              />
+              Show incomplete
+            </label>
+            {peers.length > 0 && viewType === 'coach' && (
+              <button
+                type="button"
+                onClick={() => setShowCompare(true)}
+                style={{ padding: '6px 14px', borderRadius: '8px', border: '1px solid #E5E7EB', background: '#FFFFFF', color: '#111111', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+              >
+                Compare
+              </button>
             )}
           </div>
-
-          {/* KPI sparkline cards */}
-          <KPICards matchRows={matchRows} />
-
         </div>
-      )}
 
-      {/* ── Tab 2: Attributes ── */}
-      {tab === 'attributes' && (
-        <div className="tab-content">
-          {/* 5 dimension bars */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '28px' }}>
-            {!profile ? (
-              <div style={{ textAlign: 'center', padding: '48px 0', color: '#9CA3AF', fontSize: '14px' }}>
-                No profile data yet — compute VEI to generate
-              </div>
-            ) : (
-              ([
-                { key: 'finisher',   label: 'Finisher',   value: profile.finisher },
-                { key: 'creator',    label: 'Creator',    value: profile.creator },
-                { key: 'progressor', label: 'Progressor', value: profile.progressor },
-                { key: 'disruptor',  label: 'Disruptor',  value: profile.disruptor },
-                { key: 'security',   label: 'Security',   value: profile.security },
-              ] as { key: string; label: string; value: number }[]).map(({ label, value }) => (
-                <div key={label}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#111111' }}>{label}</span>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#111111' }}>{Math.round(value)}</span>
-                  </div>
-                  <div style={{ height: '8px', background: '#E5E7EB', borderRadius: '9999px', overflow: 'hidden' }}>
-                    <div style={{ width: `${Math.min(value, 100)}%`, height: '100%', background: '#111111', borderRadius: '9999px', transition: 'width 0.5s ease' }} />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+        <div style={{ padding: '24px' }}>
 
-          {/* Attacking / Defensive KPI sparklines */}
-          <div style={{ borderTop: '1px solid #E5E7EB', paddingTop: '24px' }}>
-            <AttributeStats matchRows={matchRows} />
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab 3: Performance ── */}
-      {tab === 'performance' && (
-        <div className="tab-content">
-          {/* Gauge row */}
-          <div style={{ display: 'flex', gap: '32px', justifyContent: 'center', marginBottom: '28px', padding: '24px', border: '1px solid #E5E7EB', borderRadius: '10px' }}>
-            <VEIGauge value={avgVei} label="Season Avg VEI" />
-            <div style={{ width: '1px', background: '#E5E7EB', alignSelf: 'stretch' }} />
-            <VEIGauge value={peakVei} label="Peak VEI" />
-          </div>
-
-          {/* Stats row */}
+          {/* Stat cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '24px' }}>
             {/* Season VEI */}
             <div className="stat-card" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '4px', marginBottom: '4px' }}>
-                <span style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>{avgVei !== null ? avgVei.toFixed(1) : '—'}</span>
-                {seasonArrow && <span style={{ fontSize: '15px', fontWeight: 700, color: seasonArrow.color, lineHeight: 1 }}>{seasonArrow.sym}</span>}
+                <span style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
+                  {avgVei !== null ? avgVei.toFixed(1) : '—'}
+                </span>
+                {seasonArrow && (
+                  <span style={{ fontSize: '15px', fontWeight: 700, color: seasonArrow.color, lineHeight: 1 }}>
+                    {seasonArrow.sym}
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Season VEI</div>
             </div>
+
             {/* Best Match */}
             <div className="stat-card" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>{bestMatchRow ? (bestMatchRow.veiIndex ?? 0).toFixed(1) : '—'}</div>
-              {bestMatchRow && <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bestMatchRow.opponent}</div>}
+              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>
+                {bestMatchRow ? (bestMatchRow.veiIndex ?? 0).toFixed(1) : '—'}
+              </div>
+              {bestMatchRow && (
+                <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {bestMatchRow.opponent}
+                </div>
+              )}
               <div style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Best Match</div>
             </div>
+
             {/* Consistency */}
             <div className="stat-card" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>{consistency !== null ? consistency.toFixed(1) : '—'}</div>
+              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>
+                {consistency !== null ? consistency.toFixed(1) : '—'}
+              </div>
               <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '2px' }}>out of 10</div>
               <div style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Consistency</div>
             </div>
+
             {/* Position Rank */}
             <div className="stat-card" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
-              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>{positionGroupRank !== null ? ordinal(positionGroupRank) : '—'}</div>
-              {positionGroupTotal > 0 && <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '2px' }}>of {positionGroupTotal}</div>}
+              <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1, marginBottom: '2px' }}>
+                {positionGroupRank !== null ? ordinal(positionGroupRank) : '—'}
+              </div>
+              {positionGroupTotal > 0 && (
+                <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '2px' }}>of {positionGroupTotal}</div>
+              )}
               <div style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Position Rank</div>
             </div>
           </div>
 
-          {/* VEI trend line chart */}
-          <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '24px' }}>
+          {/* VEI trend chart */}
+          <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px 24px', marginBottom: '20px' }}>
             <div style={{ fontSize: '13px', fontWeight: 600, color: '#111111', marginBottom: '4px' }}>VEI by Match</div>
-            <div style={{ fontSize: '12px', color: '#9CA3AF', marginBottom: '16px' }}>Valid matches only · opponent on x-axis</div>
+            <div style={{ fontSize: '12px', color: '#9CA3AF', marginBottom: '16px' }}>Complete matches only · opponent on x-axis</div>
             <VEITrendChart data={chartData} avgVei={avgVei ?? 0} />
           </div>
 
-          {/* Match log */}
-          {matchRows.length > 0 && (
-            <div style={{ marginTop: '20px', border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
+          {/* Match table */}
+          {visibleMatchRows.length > 0 ? (
+            <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
+              {/* Header row */}
               <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr 75px 55px 65px 75px 60px 95px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
                 {['Date', 'Opponent', 'Age Grp', 'VEI', 'Volume', 'Efficiency', 'Impact', 'Status'].map(h => (
                   <div key={h} style={{ padding: '9px 12px', fontSize: '11px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</div>
                 ))}
               </div>
-              {matchRows.map((row, i) => (
+              {/* Data rows */}
+              {visibleMatchRows.map((row, i) => (
                 <Link
                   key={row.matchId}
                   href={`/performance/matches/${row.matchId}`}
-                  style={{ display: 'grid', gridTemplateColumns: '100px 1fr 75px 55px 65px 75px 60px 95px', textDecoration: 'none', borderBottom: i < matchRows.length - 1 ? '1px solid #F3F4F6' : 'none', opacity: row.isValid ? 1 : 0.5 }}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '100px 1fr 75px 55px 65px 75px 60px 95px',
+                    textDecoration: 'none',
+                    borderBottom: i < visibleMatchRows.length - 1 ? '1px solid #F3F4F6' : 'none',
+                    opacity: row.isValid ? 1 : 0.5,
+                  }}
                 >
                   <div style={{ padding: '11px 12px', fontSize: '12px', color: '#6B7280' }}>{formatDate(row.date)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 500, color: '#111111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.opponent}</div>
@@ -402,7 +604,7 @@ export default function PlayerTabs({
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 600, color: metricColor(row.efficiencyScore, avgEfficiency) }}>{fmt1(row.efficiencyScore)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 600, color: metricColor(row.impactScore, avgImpact) }}>{fmt1(row.impactScore)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '12px', fontWeight: 600, color: row.isValid ? '#16a34a' : '#d97706' }}>
-                    <span title="Complete means enough event data exists to calculate a reliable VEI score">
+                    <span title="Complete = enough event data to calculate a reliable VEI score">
                       {row.isValid ? 'Complete' : 'Incomplete'}
                     </span>
                   </div>
@@ -410,26 +612,23 @@ export default function PlayerTabs({
               ))}
               {/* Squad Avg row */}
               <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr 75px 55px 65px 75px 60px 95px', background: '#F9FAFB', borderTop: '1px solid #E5E7EB' }}>
-                <div style={{ padding: '10px 12px', fontSize: '11px', color: '#9CA3AF' }} />
+                <div style={{ padding: '10px 12px' }} />
                 <div style={{ padding: '10px 12px', fontSize: '12px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Squad Avg</div>
                 <div style={{ padding: '10px 12px' }} />
-                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{squadAvg.vei !== null ? squadAvg.vei.toFixed(1) : '—'}</div>
-                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{squadAvg.volume !== null ? squadAvg.volume.toFixed(1) : '—'}</div>
-                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{squadAvg.efficiency !== null ? squadAvg.efficiency.toFixed(1) : '—'}</div>
-                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{squadAvg.impact !== null ? squadAvg.impact.toFixed(1) : '—'}</div>
+                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{fmt1(squadAvg.vei)}</div>
+                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{fmt1(squadAvg.volume)}</div>
+                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{fmt1(squadAvg.efficiency)}</div>
+                <div style={{ padding: '10px 12px', fontSize: '13px', fontWeight: 600, color: '#6B7280' }}>{fmt1(squadAvg.impact)}</div>
                 <div style={{ padding: '10px 12px' }} />
               </div>
             </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '32px 0', color: '#9CA3AF', fontSize: '13px' }}>
+              No complete matches yet
+            </div>
           )}
         </div>
-      )}
-
-      {/* ── Tab 4: Clips ── */}
-      {tab === 'clips' && (
-        <div className="tab-content">
-          <ClipsTab clips={clips} />
-        </div>
-      )}
+      </div>
 
       {/* Compare modal */}
       {showCompare && peers.length > 0 && (

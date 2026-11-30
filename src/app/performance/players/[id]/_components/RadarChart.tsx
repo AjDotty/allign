@@ -14,23 +14,64 @@ export type RadarDimension = {
   avg: number     // org avg 0-100
 }
 
+// Recharts clones this element and injects x, y, payload, etc.
+function ClickableTick({
+  x = 0,
+  y = 0,
+  payload,
+  selectedDimension,
+  onClick,
+}: {
+  x?: number
+  y?: number
+  payload?: { value: string }
+  selectedDimension: string | null
+  onClick: (dim: string) => void
+}) {
+  if (!payload) return null
+  const dim = payload.value
+  const isSelected = dim === selectedDimension
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fill={isSelected ? '#111111' : '#6B7280'}
+      fontSize={12}
+      fontWeight={isSelected ? 700 : 500}
+      fontFamily="Inter, sans-serif"
+      style={{ cursor: 'pointer', userSelect: 'none' }}
+      onClick={() => onClick(dim)}
+    >
+      {dim}
+    </text>
+  )
+}
+
 export default function PlayerRadarChart({
   data,
   size = 300,
+  selectedDimension = null,
+  onDimensionClick,
 }: {
   data: RadarDimension[]
   size?: number
+  selectedDimension?: string | null
+  onDimensionClick?: (dim: string) => void
 }) {
   return (
     <ResponsiveContainer width="100%" height={size}>
       <RadarChart data={data} cx="50%" cy="50%" outerRadius="70%">
-        <PolarGrid
-          stroke="#E5E7EB"
-          gridType="polygon"
-        />
+        <PolarGrid stroke="#E5E7EB" gridType="polygon" />
         <PolarAngleAxis
           dataKey="dimension"
-          tick={{ fontSize: 12, fontFamily: 'Inter, sans-serif', fill: '#6B7280', fontWeight: 500 }}
+          tick={
+            <ClickableTick
+              selectedDimension={selectedDimension}
+              onClick={onDimensionClick ?? (() => {})}
+            />
+          }
         />
         {/* Org average — dashed grey fill */}
         <Radar

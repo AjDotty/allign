@@ -109,7 +109,13 @@ function KPICard({
   )
 }
 
-export default function KPICards({ matchRows }: { matchRows: VeiMatchRow[] }) {
+export default function KPICards({
+  matchRows,
+  columns = 4,
+}: {
+  matchRows: VeiMatchRow[]
+  columns?: number
+}) {
   // Valid rows sorted oldest → newest for sparklines
   const validRows = matchRows
     .filter((r) => r.isValid)
@@ -133,9 +139,8 @@ export default function KPICards({ matchRows }: { matchRows: VeiMatchRow[] }) {
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
+        gridTemplateColumns: `repeat(${columns}, 1fr)`,
         gap: '12px',
-        marginBottom: '16px',
       }}
     >
       {metrics.map(({ label, key }) => {

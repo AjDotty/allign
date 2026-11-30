@@ -3,11 +3,13 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import PlayerTabs, {
   type VeiMatchRow,
+  type MatchEventRow,
   type EventStat,
   type PlayerProfile,
 } from './_components/PlayerTabs'
 import { type ComparePlayer } from './_components/CompareModal'
 import { type Clip } from './_components/ClipsTab'
+import ViewSelector, { type ViewType } from './_components/ViewSelector'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -47,10 +49,14 @@ function ordinal(n: number): string {
 
 export default async function PlayerProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ view?: string }>
 }) {
   const { id: playerId } = await params
+  const { view } = await searchParams
+  const viewType: ViewType = view === 'player' ? 'player' : view === 'young' ? 'young' : 'coach'
   const supabase = await createClient()
 
   // Auth
@@ -98,11 +104,12 @@ export default async function PlayerProfilePage({
     .select('match_id, vei_index, volume_score, efficiency_score, impact_score, is_valid, shotvol_rate, att3_rate, dribble_rate, goal_rate, bigchance_rate, hvdef_rate, hvdef_grade, pass_grade, carry_grade, matches(id, opponent, date, age_group)')
     .eq('player_id', playerId)
 
-  // Fetch match_events for this player (include match_id for per-match deltas)
+  // Fetch match_events for this player (full detail for pitch map + events table)
   const { data: eventsData } = await supabase
     .from('match_events')
-    .select('match_id, event_type, grade, completed, is_goal')
+    .select('id, match_id, event_type, event_sub_category, grade, completed, is_goal, is_big_chance, is_hv_def, attacking_third, is_defensive_third, timestamp_seconds, clip_url')
     .eq('player_id', playerId)
+    .order('timestamp_seconds', { ascending: true, nullsFirst: false })
 
   // Fetch clips for this player (events that have a clip_url)
   const { data: rawClips } = await supabase
@@ -214,6 +221,24 @@ export default async function PlayerProfilePage({
     }))
     .sort((a, b) => b.attempts - a.attempts)
 
+  // ── Match events (for pitch map + events table) ───────────────────────────
+
+  const matchEvents: MatchEventRow[] = (eventsData ?? []).map(ev => ({
+    id:               ev.id,
+    matchId:          ev.match_id,
+    eventType:        ev.event_type,
+    eventSubCategory: (ev as any).event_sub_category ?? null,
+    grade:            ev.grade ?? 0,
+    completed:        ev.completed ?? null,
+    isGoal:           ev.is_goal ?? null,
+    isBigChance:      (ev as any).is_big_chance ?? null,
+    isHvDef:          (ev as any).is_hv_def ?? null,
+    attackingThird:   (ev as any).attacking_third ?? null,
+    isDefensiveThird: (ev as any).is_defensive_third ?? null,
+    timestampSeconds: (ev as any).timestamp_seconds ?? null,
+    clipUrl:          (ev as any).clip_url ?? null,
+  }))
+
   // ── Leaderboard ───────────────────────────────────────────────────────────
 
   const leaderAvgs: Record<string, { veis: number[]; name: string; posGroup: string | null }> = {}
@@ -270,8 +295,9 @@ export default async function PlayerProfilePage({
     if (peakVei >= orgPeak * 0.98) badges.push('MOTM')
   }
 
-  // Clinical: top shot_grade in org (use profile comparisons)
-  if (profile && orgProfiles.length > 1) {
+  // Clinical: top finisher profile score in position group AND has scored at least 1 goal
+  const totalGoalsForBadge = eventStats.reduce((sum, e) => sum + e.goals, 0)
+  if (profile && orgProfiles.length > 1 && totalGoalsForBadge > 0) {
     const topFinisher = [...orgProfiles].sort((a, b) => (b.finisher ?? 0) - (a.finisher ?? 0))[0]
     const topFinisherArr = Array.isArray(topFinisher.players) ? topFinisher.players : topFinisher.players ? [topFinisher.players] : []
     if ((topFinisherArr[0] as any)?.id === playerId) badges.push('Clinical')
@@ -352,6 +378,9 @@ export default async function PlayerProfilePage({
           {/* ── Left column ── */}
           <div style={{ flex: '1 1 0%', minWidth: 0 }}>
 
+            {/* View selector */}
+            <ViewSelector playerId={playerId} current={viewType} />
+
             {/* Player header card */}
             <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '24px', background: '#FFFFFF', marginBottom: '16px' }}>
 
@@ -400,12 +429,17 @@ export default async function PlayerProfilePage({
                   <div style={{ fontSize: '48px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
                     {avgVei !== null ? avgVei.toFixed(1) : '—'}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: '5px' }}>
-                    {avgVei === null ? 'Avg VEI'
-                      : avgVei >= 8 ? 'Extravagant'
-                      : avgVei >= 6 ? 'Above'
-                      : avgVei >= 4 ? 'Expected'
-                      : 'Well Below'}
+                  <div style={{ fontSize: '10px', color: '#9CA3AF', letterSpacing: '0.06em', marginTop: '5px' }}>
+                    {avgVei === null
+                      ? 'Avg VEI'
+                      : squadAvg.vei === null
+                        ? (avgVei >= 8 ? 'EXTRAVAGANT' : avgVei >= 6 ? 'ABOVE AVG' : avgVei >= 4 ? 'EXPECTED' : 'WELL BELOW')
+                        : avgVei > squadAvg.vei
+                          ? `Above squad avg (${squadAvg.vei.toFixed(1)})`
+                          : avgVei < squadAvg.vei
+                            ? `Below squad avg (${squadAvg.vei.toFixed(1)})`
+                            : `At squad avg (${squadAvg.vei.toFixed(1)})`
+                    }
                   </div>
                 </div>
               </div>
@@ -442,32 +476,32 @@ export default async function PlayerProfilePage({
               </div>
             </div>
 
-            {/* Tabs card */}
-            <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '24px', background: '#FFFFFF' }}>
-              <PlayerTabs
-                matchRows={matchRows}
-                eventStats={eventStats}
-                profile={profile}
-                orgAvgProfile={orgAvgProfile}
-                totalMatches={totalMatches}
-                avgVei={avgVei}
-                peakVei={peakVei}
-                positionGroupRank={positionGroupRank}
-                positionGroupTotal={positionGroupTotal}
-                peers={peers}
-                currentPlayer={currentPlayerCompare}
-                clips={clips}
-                squadAvg={squadAvg}
-              />
-            </div>
+            <PlayerTabs
+              matchRows={matchRows}
+              matchEvents={matchEvents}
+              eventStats={eventStats}
+              profile={profile}
+              viewType={viewType}
+              orgAvgProfile={orgAvgProfile}
+              totalMatches={totalMatches}
+              avgVei={avgVei}
+              peakVei={peakVei}
+              positionGroupRank={positionGroupRank}
+              positionGroupTotal={positionGroupTotal}
+              peers={peers}
+              currentPlayer={currentPlayerCompare}
+              clips={clips}
+              squadAvg={squadAvg}
+            />
           </div>
 
-          {/* ── Right sidebar ── */}
+          {/* ── Right sidebar — hidden for young player view ── */}
+          {viewType !== 'young' && (
           <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
             {/* Black stats block */}
             <div style={{ background: '#111111', color: '#FFFFFF', borderRadius: '10px', padding: '24px', marginBottom: '12px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                 {[
                   { value: leaderboard.length > 0 ? String(leaderboard.length) : '—', label: 'Players' },
                   { value: String(eventStats.reduce((sum, e) => sum + e.goals, 0)), label: 'Goals' },
@@ -480,32 +514,9 @@ export default async function PlayerProfilePage({
                   </div>
                 ))}
               </div>
-
-              {/* Sub-score bars */}
-              {profile && (
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
-                  {[
-                    { label: 'Finisher',   value: profile.finisher,   color: '#EF4444' },
-                    { label: 'Creator',    value: profile.creator,    color: '#3B82F6' },
-                    { label: 'Progressor', value: profile.progressor, color: '#22C55E' },
-                    { label: 'Disruptor',  value: profile.disruptor,  color: '#F59E0B' },
-                    { label: 'Security',   value: profile.security,   color: '#8B5CF6' },
-                  ].map(({ label, value, color: barColor }) => (
-                    <div key={label} style={{ marginBottom: '10px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <span style={{ fontSize: '11px', color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</span>
-                        <span style={{ fontSize: '11px', color: '#FFFFFF', fontWeight: 600 }}>{Math.round(value)}</span>
-                      </div>
-                      <div style={{ height: '4px', background: 'rgba(255,255,255,0.12)', borderRadius: '9999px', overflow: 'hidden' }}>
-                        <div style={{ width: `${Math.min(value, 100)}%`, height: '100%', background: barColor, borderRadius: '9999px' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
-            {/* Leaderboard */}
+            {/* Season Rankings — coach and player */}
             {leaderboard.length > 0 && (
               <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', background: '#FFFFFF', marginBottom: '12px', overflow: 'hidden' }}>
                 <div style={{ padding: '14px 16px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -547,21 +558,24 @@ export default async function PlayerProfilePage({
               </div>
             )}
 
-            {/* Quick links */}
-            <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '16px 20px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Quick Links</div>
-              <Link href="/performance/matches" style={{ fontSize: '13px', color: '#111111', textDecoration: 'none', fontWeight: 500 }}>
-                View all matches →
-              </Link>
-              <Link href="/training/sessions" style={{ fontSize: '13px', color: '#6B7280', textDecoration: 'none' }}>
-                Book a session
-              </Link>
-              <a href="https://allign.app" target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: '#6B7280', textDecoration: 'none' }}>
-                About Allign analytics
-              </a>
-            </div>
+            {/* Quick links — coach only */}
+            {viewType === 'coach' && (
+              <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '16px 20px', background: '#FFFFFF', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>Quick Links</div>
+                <Link href="/performance/matches" style={{ fontSize: '13px', color: '#111111', textDecoration: 'none', fontWeight: 500 }}>
+                  View all matches →
+                </Link>
+                <Link href="/training/sessions" style={{ fontSize: '13px', color: '#6B7280', textDecoration: 'none' }}>
+                  Book a session
+                </Link>
+                <a href="https://allign.app" target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: '#6B7280', textDecoration: 'none' }}>
+                  About Allign analytics
+                </a>
+              </div>
+            )}
 
           </div>
+          )}
         </div>
       </div>
     </div>

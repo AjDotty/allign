@@ -95,51 +95,47 @@ export default function ClipsTab({ clips }: { clips: Clip[] }) {
 
       {/* ── Main player ── */}
       <div ref={playerRef}>
-        <div style={{
-          fontSize: '10px', fontWeight: 500, color: '#9CA3AF',
-          textTransform: 'uppercase', letterSpacing: '0.12em',
-          marginBottom: '12px',
-        }}>
-          {selectedMatchLabel ? `vs ${selectedMatchLabel}` : 'Full Highlight Reel'}
-        </div>
-
-        {!started ? (
-          /* Click-to-start poster */
-          <div
+        {started && activeClip ? (
+          <>
+            <div style={{
+              fontSize: '10px', fontWeight: 500, color: '#9CA3AF',
+              textTransform: 'uppercase', letterSpacing: '0.12em',
+              marginBottom: '12px',
+            }}>
+              {selectedMatchLabel ? `vs ${selectedMatchLabel}` : 'Full Highlight Reel'}
+            </div>
+            <ClipPlayer
+              clip={activeClip}
+              currentIndex={activeIndex}
+              total={filteredClips.length}
+              onEnded={handleEnded}
+              onNext={() => setActiveIndex(i => Math.min(i + 1, filteredClips.length - 1))}
+              onPrev={() => setActiveIndex(i => Math.max(i - 1, 0))}
+              hasNext={activeIndex < filteredClips.length - 1}
+              hasPrev={activeIndex > 0}
+            />
+          </>
+        ) : (
+          <button
             onClick={() => { setStarted(true); setActiveIndex(0) }}
             style={{
-              border: '1px solid #E5E7EB', borderRadius: '10px',
-              background: '#F9FAFB', aspectRatio: '16/9',
-              display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center',
-              gap: '14px', cursor: 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: '6px',
+              background: 'none', border: 'none', cursor: 'pointer',
+              padding: 0, fontFamily: 'inherit',
+              fontSize: '12px', color: '#111111', fontWeight: 600,
             }}
           >
-            <div style={{
-              width: '56px', height: '56px', borderRadius: '50%',
-              background: '#111111',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            <span style={{
+              width: '24px', height: '24px', borderRadius: '50%', background: '#111111',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}>
-              <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
-                <path d="M1 1.5L16.5 11L1 20.5V1.5Z" fill="white" />
+              <svg width="8" height="10" viewBox="0 0 8 10" fill="none">
+                <path d="M1 1L7 5L1 9V1Z" fill="white" />
               </svg>
-            </div>
-            <div style={{ fontSize: '13px', color: '#6B7280' }}>
-              Play {filteredClips.length} clip{filteredClips.length !== 1 ? 's' : ''}
-            </div>
-          </div>
-        ) : activeClip ? (
-          <ClipPlayer
-            clip={activeClip}
-            currentIndex={activeIndex}
-            total={filteredClips.length}
-            onEnded={handleEnded}
-            onNext={() => setActiveIndex(i => Math.min(i + 1, filteredClips.length - 1))}
-            onPrev={() => setActiveIndex(i => Math.max(i - 1, 0))}
-            hasNext={activeIndex < filteredClips.length - 1}
-            hasPrev={activeIndex > 0}
-          />
-        ) : null}
+            </span>
+            Play all {filteredClips.length} clip{filteredClips.length !== 1 ? 's' : ''}
+          </button>
+        )}
       </div>
 
       {/* ── Grouped clip rows ── */}
