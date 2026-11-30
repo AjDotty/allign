@@ -368,6 +368,9 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
           return
         }
         case 'enter': if (selected) { e.preventDefault(); playEvent(selected) } return
+        case 'backspace': case 'delete':
+          if (selected) { e.preventDefault(); deleteEvent(selected.id); setFlash(`Deleted ${selected.action} @ ${fmtTime(selected.t)}`) }
+          return
         case TEAM_KEY: {
           if (teams.length < 2) return
           const next = teams[(teams.indexOf(activeTeam ?? '') + 1) % teams.length]
@@ -394,7 +397,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, tab, events, filtered, selectedId, selected, selectEvent, playEvent, teams, activeTeam, updateEvent, codes, addTag, template])
+  }, [undo, tab, events, filtered, selectedId, selected, selectEvent, playEvent, teams, activeTeam, updateEvent, deleteEvent, codes, addTag, template])
 
   // ─── Match settings ───────────────────────────────────────────────────────
   async function saveMatch(patch: Partial<TaggerMatch>) {
@@ -715,6 +718,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
                       active={e.id === selectedId}
                       half={secondHalfStart !== null ? halfOf(e.t, secondHalfStart) : null}
                       onClick={() => selectEvent(e.id)}
+                      onDelete={() => { deleteEvent(e.id); setFlash(`Deleted ${e.action} @ ${fmtTime(e.t)}`) }}
                     />
                   ))}
                   {!events.length && !loadingEvents && <div style={{ padding: 16, fontSize: '13px', color: '#9CA3AF' }}>No events yet. Open the video and press a code key.</div>}
@@ -750,13 +754,13 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
 
 // ─── Small pieces ────────────────────────────────────────────────────────────
 
-function EventRow({ e, color, active, half, onClick }: { e: TagEvent; color: string; active: boolean; half: number | null; onClick: () => void }) {
+function EventRow({ e, color, active, half, onClick, onDelete }: { e: TagEvent; color: string; active: boolean; half: number | null; onClick: () => void; onDelete: () => void }) {
   return (
     <div
       data-id={e.id}
       onClick={onClick}
       style={{
-        display: 'grid', gridTemplateColumns: '8px 64px 1fr auto auto', gap: 8, alignItems: 'center',
+        display: 'grid', gridTemplateColumns: '8px 64px 1fr auto auto 18px', gap: 8, alignItems: 'center',
         padding: '5px 10px', fontSize: '12px', cursor: 'pointer', borderBottom: '1px solid #F3F4F6',
         background: active ? '#F3F4F6' : '#fff',
       }}
@@ -773,6 +777,18 @@ function EventRow({ e, color, active, half, onClick }: { e: TagEvent; color: str
       <span style={{ minWidth: 22, textAlign: 'right', fontWeight: 600, color: e.grade === null ? '#D1D5DB' : '#111' }}>
         {e.grade === null ? '–' : e.grade > 0 ? `+${e.grade}` : e.grade}
       </span>
+      <button
+        type="button"
+        aria-label={`Delete ${e.action} at ${fmtTime(e.t)}`}
+        title="Delete this tag (Delete key)"
+        onClick={ev => { ev.stopPropagation(); onDelete() }}
+        onKeyDown={ev => ev.stopPropagation()}
+        style={{ background: 'none', border: 'none', padding: 0, width: 18, height: 18, lineHeight: '18px', borderRadius: 4, color: '#9CA3AF', cursor: 'pointer', fontSize: 15, fontFamily: 'inherit' }}
+        onMouseEnter={ev => { ev.currentTarget.style.color = '#EF4444'; ev.currentTarget.style.background = '#FEF2F2' }}
+        onMouseLeave={ev => { ev.currentTarget.style.color = '#9CA3AF'; ev.currentTarget.style.background = 'none' }}
+      >
+        ×
+      </button>
     </div>
   )
 }
@@ -807,7 +823,7 @@ function Shortcuts({ template }: { template: Template }) {
     ['Space', 'play / pause'], ['← →', 'skip 5 s (Shift: 10 s)'], ['[ ]', 'speed down / up'], [', .', 'frame back / forward'],
     ['letters', 'tag (see codes)'], ['⌘Z', 'undo last tag'], ['`', 'switch team'], ['↑ ↓', 'previous / next event'],
     ['− 0 1 2', 'grade −1 / 0 / +1 / +2'], [`${template.successKey.toUpperCase()} ${template.failKey.toUpperCase()}`, 'success / fail'],
-    ['Enter', 'replay clip'], ['Esc', 'leave a text box'],
+    ['Enter', 'replay clip'], ['⌫', 'delete selected tag'], ['Esc', 'leave a text box'],
   ]
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 14, fontSize: '12px', color: '#6B7280' }}>
