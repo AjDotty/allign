@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 
-const HIDDEN_PREFIXES = ['/login', '/signup', '/reporting/parents/']
+const HIDDEN_PREFIXES = ['/login', '/signup', '/reporting/parents/', '/join/', '/auth/']
 
 export default function MainWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()

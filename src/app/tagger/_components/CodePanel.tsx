@@ -13,9 +13,11 @@ type Props = {
   disabled: boolean
   /** false until the templates table exists: changes stay on this device */
   shared: boolean
+  /** taggers use the club template as set */
+  canEdit?: boolean
 }
 
-export default function CodePanel({ template, onTag, onChange, counts, disabled, shared }: Props) {
+export default function CodePanel({ template, onTag, onChange, counts, disabled, shared, canEdit = true }: Props) {
   const [editing, setEditing] = useState(false)
   const [showUnkeyed, setShowUnkeyed] = useState(false)
 
@@ -53,7 +55,7 @@ export default function CodePanel({ template, onTag, onChange, counts, disabled,
             {showUnkeyed ? 'Fewer codes' : `+${unkeyed.length} more codes`}
           </button>
         )}
-        <button type="button" onClick={() => setEditing(true)} style={dashed}>Edit template</button>
+        {canEdit && <button type="button" onClick={() => setEditing(true)} style={dashed}>Edit template</button>}
       </div>
       <div style={{ fontSize: '11px', color: '#9CA3AF', marginTop: 6 }}>Template: {template.name}{shared ? ' · shared with your club' : ' · saved on this device only'}</div>
     </div>

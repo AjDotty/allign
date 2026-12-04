@@ -46,6 +46,11 @@ export type TaggerMatch = {
   away_team: string | null
   video_file: string | null
   second_half_start: number | null
+  /** review hand-over: null = being tagged */
+  tagging_status?: 'submitted' | 'reviewed' | null
+  submitted_at?: string | null
+  submitted_by_name?: string | null
+  reviewed_at?: string | null
 }
 
 export type Code = {
@@ -67,6 +72,11 @@ export type SquadPlayer = {
   /** team they played for in this match when both teams are in the lineup; null = our club */
   team: string | null
   inLineup: boolean
+}
+
+/** "GMFB FC v De Zerbi Ball" for fixtures with both teams set, else "vs Opponent". */
+export function matchLabel(m: Pick<TaggerMatch, 'home_team' | 'away_team' | 'opponent'>): string {
+  return m.home_team && m.away_team ? `${m.home_team} v ${m.away_team}` : `vs ${m.opponent ?? 'Unknown'}`
 }
 
 export const GRADES = [-1, 0, 1, 2] as const

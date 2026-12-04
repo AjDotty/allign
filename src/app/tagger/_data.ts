@@ -21,7 +21,7 @@ export async function loadTaggerData() {
 
   let setupError: string | null = null
   if (!organisationId) {
-    return { matches: [] as TaggerMatch[], venues: fallbackVenues(), orgName: null, organisationId: null, roster: [] as SquadPlayer[], template: null, features: NO_FEATURES, setupError: 'Your account isn’t linked to an organisation.' }
+    return { matches: [] as TaggerMatch[], venues: fallbackVenues(), orgName: null, organisationId: null, roster: [] as SquadPlayer[], template: null, features: NO_FEATURES, setupError: 'Your account isn’t linked to an organisation.', role: null as string | null }
   }
 
   const { data: org } = await supabase.from('organisations').select('name').eq('id', organisationId).single()
@@ -36,6 +36,20 @@ export async function loadTaggerData() {
   } else {
     matches = (full.data ?? []).map(m => ({ ...m, second_half_start: m.second_half_start === null ? null : Number(m.second_half_start) }) as TaggerMatch)
   }
+
+  // Review hand-over status (workspaces migration); ignored on databases without it.
+  const review = await supabase.from('matches').select('id, tagging_status, submitted_at, reviewed_at, submitter:submitted_by(name)').eq('organisation_id', organisationId)
+  if (!review.error) {
+    const byId = new Map((review.data ?? []).map(r => [r.id as string, r]))
+    matches = matches.map(m => {
+      const r = byId.get(m.id)
+      if (!r) return m
+      const s = (Array.isArray(r.submitter) ? r.submitter[0] : r.submitter) as { name: string | null } | null
+      return { ...m, tagging_status: r.tagging_status as TaggerMatch['tagging_status'], submitted_at: r.submitted_at as string | null, reviewed_at: r.reviewed_at as string | null, submitted_by_name: s?.name ?? null }
+    })
+  }
+  const { data: roleData } = await supabase.rpc('my_role')
+  const role = (roleData as string | null) ?? null
 
   const { data: venueRows, error: venueErr } = await supabase.from('venues').select('id, name, length_m, width_m, format, confirmed').order('name')
   const venues: Venue[] = venueErr || !venueRows?.length ? fallbackVenues() : (venueRows as Venue[])
@@ -57,7 +71,7 @@ export async function loadTaggerData() {
   }
   const template = (tpl.data?.[0]?.template as Template | undefined) ?? null
 
-  return { matches, venues, orgName: (org?.name as string) ?? null, organisationId, roster, template, features, setupError }
+  return { matches, venues, orgName: (org?.name as string) ?? null, organisationId, roster, template, features, setupError, role }
 }
 
 /** Parts of the tagger that need the 20261130010000 migration. */

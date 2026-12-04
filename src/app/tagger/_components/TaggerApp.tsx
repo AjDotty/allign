@@ -18,7 +18,7 @@ import type { TaggerFeatures } from '../_data'
 import { EventSync, type SyncStatus } from '@/lib/tagger/sync'
 import { applyFilters, EMPTY_FILTERS, halfOf, type Filters } from '@/lib/tagger/filters'
 import { download, eventsToCoachCsv, eventsToJson, eventsToSportscodeXml, type ExportContext } from '@/lib/tagger/export'
-import { fmtTime, normaliseEvent, round2, type Code, type SquadPlayer, type TagEvent, type TaggerMatch, type Venue } from '@/lib/tagger/types'
+import { fmtTime, matchLabel, normaliseEvent, round2, type Code, type SquadPlayer, type TagEvent, type TaggerMatch, type Venue } from '@/lib/tagger/types'
 
 type Props = {
   matches: TaggerMatch[]
@@ -30,13 +30,17 @@ type Props = {
   features: TaggerFeatures
   initialMatchId: string | null
   setupError: string | null
+  /** organisation_members.role in the active workspace; 'tagger' = tagging only, no grades */
+  role: string | null
+  initialTab?: Tab
 }
 
 type Tab = 'tag' | 'review' | 'charts'
 
 const FPS_OPTIONS = [25, 30, 50, 60]
 
-export default function TaggerApp({ matches: initialMatches, venues, orgName, organisationId, roster, clubTemplate, features, initialMatchId, setupError }: Props) {
+export default function TaggerApp({ matches: initialMatches, venues, orgName, organisationId, roster, clubTemplate, features, initialMatchId, setupError, role, initialTab }: Props) {
+  const isTagger = role === 'tagger'
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const video = useRef<VideoHandle>(null)
@@ -64,13 +68,14 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
   const [events, setEvents] = useState<TagEvent[]>([])
   const [loaded, setLoaded] = useState<{ matchId: string | null; error: string | null }>({ matchId: null, error: null })
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('tag')
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'tag')
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [team, setTeam] = useState<string | null>(null)
   const [mirror, setMirror] = useState(false)
   const [lineup, setLineup] = useState<{ matchId: string; players: SquadPlayer[] } | null>(null)
   const [veiResult, setVeiResult] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [sendingVei, setSendingVei] = useState(false)
+  const [handover, setHandover] = useState<{ busy: boolean; message: string | null; tone: 'ok' | 'error' }>({ busy: false, message: null, tone: 'ok' })
   const [status, setStatus] = useState<SyncStatus>({ state: 'saved', pending: 0 })
   const [matchSaveError, setMatchSaveError] = useState<string | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
@@ -383,7 +388,11 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
       }
 
       if (selected) {
-        if (k in GRADE_KEYS) { e.preventDefault(); updateEvent(selected.id, { grade: GRADE_KEYS[k] }); return }
+        if (k in GRADE_KEYS) {
+          e.preventDefault()
+          if (isTagger) { setFlash('Grades are added in review'); return }
+          updateEvent(selected.id, { grade: GRADE_KEYS[k] }); return
+        }
         if (k === template.successKey) { updateEvent(selected.id, { success: selected.success === true ? null : true }); return }
         if (k === template.failKey) { updateEvent(selected.id, { success: selected.success === false ? null : false }); return }
         for (const g of template.groups) {
@@ -397,7 +406,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, tab, events, filtered, selectedId, selected, selectEvent, playEvent, teams, activeTeam, updateEvent, deleteEvent, codes, addTag, template])
+  }, [undo, tab, events, filtered, selectedId, selected, selectEvent, playEvent, teams, activeTeam, updateEvent, deleteEvent, codes, addTag, template, isTagger])
 
   // ─── Match settings ───────────────────────────────────────────────────────
   async function saveMatch(patch: Partial<TaggerMatch>) {
@@ -406,6 +415,33 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
     setMatchSaveError(null)
     const { data, error } = await supabase.from('matches').update(patch).eq('id', match.id).select('id')
     if (error || !data?.length) setMatchSaveError(`Couldn’t save match settings: ${error?.message ?? 'no permission to update this match'}`)
+  }
+
+  /** Tagger hands the match over: everything is saved first, then reviewers are notified. */
+  async function submitForReview() {
+    if (!match || !syncRef.current) return
+    setHandover({ busy: true, message: null, tone: 'ok' })
+    try {
+      await syncRef.current.flush()
+      if (syncRef.current.pendingCount() > 0) throw new Error('Some tags haven’t saved yet. Check your connection and try again once it says saved.')
+      const { data, error } = await supabase.rpc('submit_match_for_review', { p_match_id: match.id })
+      if (error) throw error
+      const now = new Date().toISOString()
+      setMatches(ms => ms.map(m => (m.id === match.id ? { ...m, tagging_status: 'submitted', submitted_at: now, reviewed_at: null } : m)))
+      const n = Number(data ?? 0)
+      setHandover({ busy: false, tone: 'ok', message: `Sent for review${n ? ` — ${n} reviewer${n === 1 ? '' : 's'} notified` : ''}. You can keep tagging; send it again if you add more.` })
+    } catch (err) {
+      setHandover({ busy: false, tone: 'error', message: `Couldn’t submit: ${err instanceof Error ? err.message : String(err)}` })
+    }
+  }
+
+  async function markReviewed() {
+    if (!match) return
+    setHandover({ busy: true, message: null, tone: 'ok' })
+    const { error } = await supabase.rpc('mark_match_reviewed', { p_match_id: match.id })
+    if (error) { setHandover({ busy: false, tone: 'error', message: `Couldn’t mark reviewed: ${error.message}` }); return }
+    setMatches(ms => ms.map(m => (m.id === match.id ? { ...m, tagging_status: 'reviewed', reviewed_at: new Date().toISOString() } : m)))
+    setHandover({ busy: false, tone: 'ok', message: 'Marked as reviewed.' })
   }
 
   async function saveTemplate(t: Template) {
@@ -420,7 +456,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
   }
 
   function exportContext(m: TaggerMatch): ExportContext {
-    return { matchName: `${m.date ?? ''} vs ${m.opponent ?? 'Unknown'}`.trim(), date: m.date, secondHalfStart, template, squad }
+    return { matchName: `${m.date ?? ''} ${matchLabel(m)}`.trim(), date: m.date, secondHalfStart, template, squad }
   }
 
   /** Write this match's graded squad actions into match_events (the VEI layer). */
@@ -525,7 +561,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
           style={{ border: '1px solid #E5E7EB', borderRadius: '8px', padding: '7px 10px', fontSize: '14px', fontFamily: 'inherit', minWidth: 240 }}
         >
           <option value="">Choose a match…</option>
-          {matches.map(m => <option key={m.id} value={m.id}>{m.date ?? '—'} · vs {m.opponent ?? 'Unknown'}</option>)}
+          {matches.map(m => <option key={m.id} value={m.id}>{m.date ?? '—'} · {matchLabel(m)}</option>)}
         </select>
         {match && (
           <select
@@ -550,6 +586,17 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
             <button type="button" title="Spreadsheet: one row per event, a column per label group" onClick={() => download(`${fileBase(match)}.csv`, eventsToCoachCsv(events, exportContext(match)), 'text/csv')} style={ghostBtn} disabled={!events.length}>CSV</button>
             <button type="button" title="Sportscode XML: opens in Sportscode, Nacsport, Metrica Play, Hudl" onClick={() => download(`${fileBase(match)}.xml`, eventsToSportscodeXml(events, exportContext(match)), 'application/xml')} style={ghostBtn} disabled={!events.length}>XML</button>
             <button type="button" title="Raw event rows (backup)" onClick={() => download(`${fileBase(match)}.json`, eventsToJson(events), 'application/json')} style={ghostBtn} disabled={!events.length}>JSON</button>
+            {isTagger ? (
+              <button
+                type="button"
+                onClick={() => void submitForReview()}
+                disabled={handover.busy || !events.length}
+                title="Save everything and send this match to your reviewer"
+                style={{ ...ghostBtn, background: '#111', color: '#fff', borderColor: '#111' }}
+              >
+                {handover.busy ? 'Submitting…' : match.tagging_status === 'submitted' ? 'Submitted ✓ · send again' : match.tagging_status === 'reviewed' ? 'Reviewed ✓ · send again' : 'Submit for review'}
+              </button>
+            ) : (
             <button
               type="button"
               onClick={() => void sendToVei()}
@@ -559,14 +606,26 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
             >
               {sendingVei ? 'Sending…' : 'Send to VEI'}
             </button>
+            )}
           </>
         )}
-        <Link href={`/tagger/import${matchId ? `?match=${matchId}` : ''}`} style={{ ...ghostBtn, textDecoration: 'none' }}>Import tags</Link>
+        {!isTagger && <Link href={`/tagger/import${matchId ? `?match=${matchId}` : ''}`} style={{ ...ghostBtn, textDecoration: 'none' }}>Import tags</Link>}
       </div>
 
       {setupError && <Banner tone="error">{setupError}</Banner>}
       {loadError && <Banner tone="error">{loadError}</Banner>}
       {matchSaveError && <Banner tone="warn">{matchSaveError}</Banner>}
+      {handover.message && <Banner tone={handover.tone === 'ok' ? 'ok' : 'error'}>{handover.message}</Banner>}
+      {!isTagger && match?.tagging_status === 'submitted' && (
+        <Banner tone="warn">
+          {match.submitted_by_name ?? 'A tagger'} submitted this match for review{match.submitted_at ? ` on ${new Date(match.submitted_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.
+          Set results and grades in <button type="button" onClick={() => setTab('review')} style={linkBtn}>Review</button>, then{' '}
+          <button type="button" disabled={handover.busy} onClick={() => void markReviewed()} style={{ ...ghostBtn, padding: '2px 10px', fontSize: '12px', background: '#111', color: '#fff', borderColor: '#111' }}>Mark reviewed</button>
+        </Banner>
+      )}
+      {!isTagger && match?.tagging_status === 'reviewed' && match.reviewed_at && (
+        <div style={{ fontSize: '12px', color: '#166534', marginBottom: 8 }}>✓ Reviewed {new Date(match.reviewed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{match.submitted_by_name ? ` · tagged by ${match.submitted_by_name}` : ''}</div>
+      )}
       {veiResult && (
         <Banner tone={veiResult.tone === 'ok' ? 'ok' : 'error'}>
           {veiResult.text}{' '}
@@ -669,8 +728,9 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               onTag={addTag}
               onChange={t => void saveTemplate(t)}
               shared={features.templates && !!organisationId}
+              canEdit={!isTagger}
             />
-            <Shortcuts template={template} />
+            <Shortcuts template={template} canGrade={!isTagger} />
           </div>
 
           {/* Right: tabs */}
@@ -734,6 +794,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
                     players={players}
                     squad={squad}
                     template={template}
+                    canGrade={!isTagger}
                     mirror={mirror}
                     onMirror={setMirror}
                     onChange={p => updateEvent(selected.id, p)}
@@ -818,11 +879,11 @@ function TimeInput({ value, onCommit }: { value: number | null; onCommit: (v: nu
   )
 }
 
-function Shortcuts({ template }: { template: Template }) {
+function Shortcuts({ template, canGrade }: { template: Template; canGrade: boolean }) {
   const rows = [
     ['Space', 'play / pause'], ['← →', 'skip 5 s (Shift: 10 s)'], ['[ ]', 'speed down / up'], [', .', 'frame back / forward'],
     ['letters', 'tag (see codes)'], ['⌘Z', 'undo last tag'], ['`', 'switch team'], ['↑ ↓', 'previous / next event'],
-    ['− 0 1 2', 'grade −1 / 0 / +1 / +2'], [`${template.successKey.toUpperCase()} ${template.failKey.toUpperCase()}`, 'success / fail'],
+    ...(canGrade ? [['− 0 1 2', 'grade −1 / 0 / +1 / +2']] : []), [`${template.successKey.toUpperCase()} ${template.failKey.toUpperCase()}`, 'success / fail'],
     ['Enter', 'replay clip'], ['⌫', 'delete selected tag'], ['Esc', 'leave a text box'],
   ]
   return (

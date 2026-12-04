@@ -3,8 +3,8 @@ import { loadTaggerData } from './_data'
 
 export const metadata = { title: 'Tagger · Allign' }
 
-export default async function TaggerPage({ searchParams }: { searchParams: Promise<{ match?: string }> }) {
-  const { match } = await searchParams
+export default async function TaggerPage({ searchParams }: { searchParams: Promise<{ match?: string; tab?: string }> }) {
+  const { match, tab } = await searchParams
   const data = await loadTaggerData()
   const initialMatchId = match && data.matches.some(m => m.id === match) ? match : null
 
@@ -19,6 +19,8 @@ export default async function TaggerPage({ searchParams }: { searchParams: Promi
       features={data.features}
       initialMatchId={initialMatchId}
       setupError={data.setupError}
+      role={data.role}
+      initialTab={tab === 'review' || tab === 'charts' ? tab : 'tag'}
     />
   )
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { convertFile, ERROR_WINDOW, teamFromFileName, toDbRow, type ImportResult } from '@/lib/tagger/livetag'
-import { fmtTime, type TaggerMatch, type Venue } from '@/lib/tagger/types'
+import { fmtTime, matchLabel, type TaggerMatch, type Venue } from '@/lib/tagger/types'
 
 type Props = { matches: TaggerMatch[]; venues: Venue[]; orgName: string | null; initialMatchId: string | null; setupError: string | null }
 
@@ -120,7 +120,7 @@ export default function ImportClient({ matches, venues, orgName, initialMatchId,
                 setVenueId(matches.find(m => m.id === id)?.venue_id ?? '')
               }} style={input}>
                 <option value="">Choose a match…</option>
-                {matches.map(m => <option key={m.id} value={m.id}>{m.date ?? '—'} · vs {m.opponent ?? 'Unknown'}</option>)}
+                {matches.map(m => <option key={m.id} value={m.id}>{m.date ?? '—'} · {matchLabel(m)}</option>)}
               </select>
             </div>
             <div>

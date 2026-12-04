@@ -16,6 +16,8 @@ type Props = {
   players: string[]
   squad: SquadPlayer[]
   template: Template
+  /** false for taggers: grades are set in review */
+  canGrade?: boolean
   mirror: boolean
   onMirror: (m: boolean) => void
   onChange: (patch: Partial<TagEvent>) => void
@@ -42,7 +44,7 @@ const blurOnDone = (e: React.KeyboardEvent<HTMLInputElement>) => {
   if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur()
 }
 
-export default function EventEditor({ event: e, color, dims, hasEnd, teams, players, squad, template, mirror, onMirror, onChange, onDelete, onReplay }: Props) {
+export default function EventEditor({ event: e, color, dims, hasEnd, teams, players, squad, template, canGrade = true, mirror, onMirror, onChange, onDelete, onReplay }: Props) {
   const [labelDraft, setLabelDraft] = useState('')
   const [showAllPlayers, setShowAllPlayers] = useState(false)
 
@@ -85,7 +87,7 @@ export default function EventEditor({ event: e, color, dims, hasEnd, teams, play
         <button type="button" onClick={onDelete} title="Delete event" style={{ ...pill(false), flex: 'none', padding: '4px 10px', fontSize: '12px', color: '#EF4444' }}>Delete</button>
       </div>
 
-      {isVei && (
+      {isVei && canGrade && (
         <div style={{ fontSize: '12px', marginBottom: '10px', color: veiMissing.length ? '#92400E' : '#166534', background: veiMissing.length ? '#FFFBEB' : '#F0FDF4', borderRadius: 6, padding: '4px 8px' }}>
           {veiMissing.length ? `Counts towards VEI once it has ${veiMissing.join(' and ')}.` : 'Counts towards VEI.'}
           {picked && !picked.inLineup && lineup.length > 0 ? ' This player isn’t in the match lineup, so VEI won’t count it.' : ''}
@@ -145,7 +147,7 @@ export default function EventEditor({ event: e, color, dims, hasEnd, teams, play
         </div>
       </div>
 
-      <div style={{ marginBottom: '10px' }}>
+      {canGrade && <div style={{ marginBottom: '10px' }}>
         <div style={label}>Grade (− 0 1 2)</div>
         <div style={{ display: 'flex', gap: '6px' }}>
           {GRADES.map(g => (
@@ -154,7 +156,7 @@ export default function EventEditor({ event: e, color, dims, hasEnd, teams, play
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {veiGroups.map(g => <GroupChips key={g.name} group={g} labels={e.labels} onChange={labels => onChange({ labels })} />)}
 

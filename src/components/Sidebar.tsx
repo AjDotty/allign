@@ -12,6 +12,8 @@ import {
   FileText,
   Home,
   Tags,
+  Bell,
+  UserPlus,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -29,6 +31,13 @@ type NavSection = {
   items: NavItem[]
   disabled?: boolean
 }
+
+type Workspace = { id: string; name: string; type: string | null; role: string; active: boolean }
+
+type Notice = { id: string; organisation_id: string; match_id: string | null; title: string; body: string | null; created_at: string }
+
+/** What a tagger sees: matches, players and the tagger. */
+const TAGGER_HREFS = new Set(['/performance/matches', '/performance/players', '/tagger'])
 
 // ─── Nav config ───────────────────────────────────────────────────────────────
 
@@ -67,7 +76,7 @@ const NAV: NavSection[] = [
 // ─── Auth pages that should not show the sidebar ─────────────────────────────
 
 const HIDDEN_PATHS = ['/login', '/signup']
-const HIDDEN_PREFIXES = ['/reporting/parents/']
+const HIDDEN_PREFIXES = ['/reporting/parents/', '/join/', '/auth/']
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -78,6 +87,14 @@ export default function Sidebar() {
   const [orgName, setOrgName] = useState<string | null>(null)
   const [userName, setUserName] = useState<string | null>(null)
   const [signingOut, setSigningOut] = useState(false)
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([])
+  const [switching, setSwitching] = useState(false)
+  const [notices, setNotices] = useState<Notice[]>([])
+  const [bellOpen, setBellOpen] = useState(false)
+  const active = workspaces.find(w => w.active) ?? null
+  const role = active?.role ?? null
+  const isTagger = role === 'tagger'
+  const canManageTeam = role === 'owner' || role === 'admin'
 
   useEffect(() => {
     async function fetchUser() {
@@ -95,6 +112,15 @@ export default function Sidebar() {
         .single()
 
       if (member?.name) setUserName(member.name)
+
+      // Workspaces (Ambition, Bala FC, …). Falls back to the single-organisation lookup
+      // on databases without the workspaces migration.
+      const { data: ws, error: wsErr } = await supabase.rpc('my_workspaces')
+      if (!wsErr && ws?.length) {
+        setWorkspaces(ws as Workspace[])
+        setOrgName((ws as Workspace[]).find(w => w.active)?.name ?? null)
+        return
+      }
 
       if (member) {
         const { data: orgMembership } = await supabase
@@ -117,6 +143,43 @@ export default function Sidebar() {
 
     fetchUser()
   }, [])
+
+  // Notifications (e.g. a tagger submitted a match): on load, every minute and when the tab regains focus.
+  useEffect(() => {
+    const supabase = createClient()
+    let cancelled = false
+    async function load() {
+      const { data, error } = await supabase.from('notifications')
+        .select('id, organisation_id, match_id, title, body, created_at')
+        .is('read_at', null).order('created_at', { ascending: false }).limit(20)
+      if (!cancelled && !error) setNotices((data ?? []) as Notice[])
+    }
+    void load()
+    const timer = setInterval(load, 60_000)
+    window.addEventListener('focus', load)
+    return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', load) }
+  }, [])
+
+  async function switchTo(id: string, then?: string) {
+    if (switching) return
+    setSwitching(true)
+    const supabase = createClient()
+    const target = workspaces.find(w => w.id === id)
+    if (!target?.active) {
+      const { error } = await supabase.rpc('switch_workspace', { p_organisation_id: id })
+      if (error) { setSwitching(false); alert(error.message); return }
+    }
+    // Full reload: every server page re-reads data for the new workspace.
+    window.location.assign(then ?? (target?.role === 'tagger' ? '/tagger' : '/'))
+  }
+
+  async function openNotice(n: Notice) {
+    const supabase = createClient()
+    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id)
+    const href = n.match_id ? `/tagger?match=${n.match_id}&tab=review` : '/'
+    if (n.organisation_id !== active?.id) await switchTo(n.organisation_id, href)
+    else { setNotices(ns => ns.filter(x => x.id !== n.id)); setBellOpen(false); router.push(href) }
+  }
 
   // Hide on auth pages and public routes
   if (HIDDEN_PATHS.includes(pathname)) return null
@@ -147,14 +210,65 @@ export default function Sidebar() {
     }}>
 
       {/* Brand */}
-      <div style={{ padding: '20px 20px 18px', borderBottom: '1px solid #E5E7EB', flexShrink: 0 }}>
-        <div style={{ fontSize: '18px', fontWeight: 700, color: '#111111', lineHeight: 1.1 }}>Allign</div>
-        <div style={{ fontSize: '12px', color: '#9CA3AF', marginTop: '3px' }}>by Dottedline</div>
+      <div style={{ padding: '20px 20px 18px', borderBottom: '1px solid #E5E7EB', flexShrink: 0, position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '18px', fontWeight: 700, color: '#111111', lineHeight: 1.1 }}>Allign</div>
+            <div style={{ fontSize: '12px', color: '#9CA3AF', marginTop: '3px' }}>by Dottedline</div>
+          </div>
+          {!isTagger && (
+            <button
+              type="button"
+              aria-label={`Notifications${notices.length ? ` (${notices.length} unread)` : ''}`}
+              onClick={() => setBellOpen(o => !o)}
+              style={{ position: 'relative', background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: notices.length ? '#111111' : '#9CA3AF' }}
+            >
+              <Bell size={18} />
+              {notices.length > 0 && (
+                <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, borderRadius: 9999, background: '#EF4444', color: '#fff', fontSize: 10, fontWeight: 700, lineHeight: '16px', textAlign: 'center', padding: '0 4px' }}>
+                  {notices.length}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+
+        {bellOpen && (
+          <div style={{ position: 'absolute', left: 12, right: 12, top: 56, zIndex: 50, background: '#fff', border: '1px solid #E5E7EB', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.08)', maxHeight: 360, overflowY: 'auto' }}>
+            {notices.length === 0 ? (
+              <div style={{ padding: 14, fontSize: 13, color: '#9CA3AF' }}>Nothing new.</div>
+            ) : notices.map(n => (
+              <button key={n.id} type="button" onClick={() => void openNotice(n)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid #F3F4F6', padding: '10px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#111' }}>{n.title}</div>
+                {n.body && <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{n.body}</div>}
+                <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>
+                  {new Date(n.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {workspaces.length > 1 && n.organisation_id !== active?.id ? ` · ${workspaces.find(w => w.id === n.organisation_id)?.name ?? ''}` : ''}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {workspaces.length > 1 && (
+          <select
+            aria-label="Workspace"
+            value={active?.id ?? ''}
+            disabled={switching}
+            onChange={e => void switchTo(e.target.value)}
+            style={{ marginTop: 12, width: '100%', border: '1px solid #E5E7EB', borderRadius: 8, padding: '6px 8px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: '#F9FAFB', color: '#111' }}
+          >
+            {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select>
+        )}
       </div>
 
       {/* Nav */}
       <nav style={{ flex: 1, padding: '12px 10px', overflowY: 'auto' }}>
-        {NAV.map((section, sIdx) => (
+        {NAV.map(section => ({ ...section, items: isTagger ? section.items.filter(i => TAGGER_HREFS.has(i.href)) : section.items }))
+          .concat(canManageTeam ? [{ heading: 'Workspace', items: [{ label: 'Team & invites', href: '/team', icon: <UserPlus size={iconSize} /> }] }] : [])
+          .filter(section => section.items.length > 0)
+          .map((section, sIdx) => (
           <div key={sIdx} style={{ marginBottom: '20px' }}>
             {section.heading && (
               <div style={{
@@ -231,7 +345,7 @@ export default function Sidebar() {
       }}>
         {orgName && (
           <div style={{ fontSize: '12px', fontWeight: 600, color: '#111111', marginBottom: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {orgName}
+            {orgName}{isTagger ? ' · Tagger' : ''}
           </div>
         )}
         {userName && (

@@ -45,6 +45,7 @@ type SquadPlayer = {
   player: Player
   position_group: string  // editable, defaults to DB value or 'DEF'
   included: boolean
+  side?: 'home' | 'away'  // league workspaces: which team they played for
 }
 
 // ─── Metrica template generation ─────────────────────────────────────────────
@@ -173,6 +174,10 @@ export default function NewMatchPage() {
 
   // Identity
   const [organisationId, setOrganisationId] = useState<string | null>(null)
+  // League workspaces (e.g. Bala FC) record other teams' fixtures: home team v away team.
+  const [isLeague, setIsLeague] = useState(false)
+  const [homeTeam, setHomeTeam] = useState('')
+  const [awayTeam, setAwayTeam] = useState('')
 
   // All players (fetched once on mount)
   const [allPlayers, setAllPlayers] = useState<Player[]>([])
@@ -222,6 +227,8 @@ export default function NewMatchPage() {
       const orgId = orgMembership.organisation_id
       console.log('[NewMatch] organisationId:', orgId)
       setOrganisationId(orgId)
+      const { data: org } = await supabase.from('organisations').select('type').eq('id', orgId).single()
+      if (org?.type === 'league') { setIsLeague(true); setVenueType('Neutral') }
 
       // Fetch all players for this organisation
       const { data: players, error: pErr } = await supabase
@@ -266,7 +273,11 @@ export default function NewMatchPage() {
   // ── Save ──────────────────────────────────────────────────────────────────────
 
   async function handleSave() {
-    if (!organisationId || !opponent.trim()) {
+    if (isLeague && (!organisationId || !homeTeam.trim() || !awayTeam.trim())) {
+      setError('Home and away team are required')
+      return
+    }
+    if (!isLeague && (!organisationId || !opponent.trim())) {
       setError('Opponent name is required')
       return
     }
@@ -279,7 +290,8 @@ export default function NewMatchPage() {
       .insert({
         organisation_id: organisationId,
         date,
-        opponent: opponent.trim(),
+        opponent: isLeague ? `${homeTeam.trim()} v ${awayTeam.trim()}` : opponent.trim(),
+        ...(isLeague ? { home_team: homeTeam.trim(), away_team: awayTeam.trim() } : {}),
         venue: venue.trim() || null,
         home_away: venueType.toLowerCase(),
         age_group: ageGroup || null,
@@ -306,6 +318,7 @@ export default function NewMatchPage() {
           player_id: s.player.id,
           position_group: s.position_group,
           minutes_played: 0,
+          ...(isLeague ? { team: s.side === 'away' ? awayTeam.trim() : homeTeam.trim() } : {}),
         }))
       )
       if (lineupErr) {
@@ -314,6 +327,9 @@ export default function NewMatchPage() {
         return
       }
     }
+
+    // League workspaces tag in Allign's tagger, so there's no Metrica template to download.
+    if (isLeague) { router.push(`/tagger?match=${match.id}`); return }
 
     // 3. Generate and download Metrica template
     const template = generateMetricaTemplate(opponent.trim(), date, ageGroup, squad)
@@ -336,7 +352,7 @@ export default function NewMatchPage() {
             New Match
           </h1>
           <p style={{ fontSize: '14px', color: '#6B7280', margin: '4px 0 0' }}>
-            Set up a match and generate your Metrica coding template
+            {isLeague ? 'Set up a fixture to tag: home team v away team' : 'Set up a match and generate your Metrica coding template'}
           </p>
         </div>
 
@@ -349,6 +365,7 @@ export default function NewMatchPage() {
               <label style={fieldLabel}>Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} style={input} />
             </div>
+            {!isLeague && (
             <div>
               <label style={fieldLabel}>Opponent</label>
               <input
@@ -357,7 +374,21 @@ export default function NewMatchPage() {
                 placeholder="Opponent team" style={input}
               />
             </div>
+            )}
           </div>
+
+          {isLeague && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+              <div>
+                <label style={fieldLabel}>Home team</label>
+                <input type="text" value={homeTeam} onChange={e => setHomeTeam(e.target.value)} placeholder="e.g. GMFB FC" style={input} />
+              </div>
+              <div>
+                <label style={fieldLabel}>Away team</label>
+                <input type="text" value={awayTeam} onChange={e => setAwayTeam(e.target.value)} placeholder="e.g. De Zerbi Ball" style={input} />
+              </div>
+            </div>
+          )}
 
           <div style={{ marginBottom: '16px' }}>
             <label style={fieldLabel}>Venue</label>
@@ -481,6 +512,27 @@ export default function NewMatchPage() {
                     ))}
                   </div>
 
+                  {/* League: which team */}
+                  {isLeague && (
+                    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                      {(['home', 'away'] as const).map(side => (
+                        <button
+                          key={side} type="button"
+                          onClick={() => setSquad(prev => prev.map((x, idx) => idx === i ? { ...x, side } : x))}
+                          title={side === 'home' ? homeTeam || 'Home team' : awayTeam || 'Away team'}
+                          style={{
+                            padding: '3px 10px', borderRadius: '9999px', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                            fontFamily: 'inherit', border: '1px solid #E5E7EB',
+                            background: (s.side ?? 'home') === side ? '#1E3A8A' : '#FFFFFF',
+                            color: (s.side ?? 'home') === side ? '#FFFFFF' : '#111111',
+                          }}
+                        >
+                          {side === 'home' ? (homeTeam.trim() || 'Home') : (awayTeam.trim() || 'Away')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Include checkbox */}
                   <input
                     type="checkbox"
@@ -527,7 +579,7 @@ export default function NewMatchPage() {
               cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
             }}
           >
-            {saving ? 'Saving…' : 'Save & Generate Template'}
+            {saving ? 'Saving…' : isLeague ? 'Save & open in tagger' : 'Save & Generate Template'}
           </button>
         </div>
 
