@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import MatchTabs, { type VeiRow } from './_components/MatchTabs'
+import { LineupButton } from '@/components/LineupEditor'
 import { type EventItem } from './_components/MatchEventList'
 import MetricaDownloadButton from '../_components/MetricaDownloadButton'
 
@@ -45,7 +46,7 @@ export default async function MatchDetailPage({
   // Fetch match
   const { data: match, error: matchError } = await supabase
     .from('matches')
-    .select('id, opponent, date, age_group, venue, home_away, format, duration_minutes, organisation_id')
+    .select('id, opponent, date, age_group, venue, home_away, format, duration_minutes, organisation_id, home_team, away_team')
     .eq('id', matchId)
     .single()
 
@@ -57,6 +58,10 @@ export default async function MatchDetailPage({
 
   if (!match) redirect('/performance/matches')
   if (match.organisation_id !== orgMembership.organisation_id) redirect('/performance/matches')
+
+  // Taggers can look at a match but not change its lineup.
+  const { data: myRole } = await supabase.rpc('my_role')
+  const canEditLineup = myRole !== 'tagger'
 
   // Fetch VEI rows joined with players
   const { data: veiData } = await supabase
@@ -157,9 +162,23 @@ export default async function MatchDetailPage({
               <div style={{
                 borderBottom: '1px solid #E5E7EB',
                 paddingBottom: '24px', marginBottom: '24px',
+                display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap',
               }}>
-                <div style={{ fontSize: '30px', fontWeight: 700, color: '#111111', lineHeight: 1.1 }}>
+                <div style={{ fontSize: '30px', fontWeight: 700, color: '#111111', lineHeight: 1.1, flex: 1, minWidth: 0 }}>
                   {match.opponent}
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <Link href={`/tagger?match=${match.id}`} style={{ background: '#FFFFFF', color: '#111111', border: '1px solid #E5E7EB', borderRadius: '8px', padding: '7px 12px', fontSize: '13px', fontWeight: 500, textDecoration: 'none' }}>
+                    Open in tagger
+                  </Link>
+                  {canEditLineup && (
+                    <LineupButton match={{
+                      id: match.id, organisationId: match.organisation_id,
+                      label: match.home_team && match.away_team ? `${match.home_team} v ${match.away_team}` : `vs ${match.opponent}`,
+                      homeTeam: match.home_team, awayTeam: match.away_team,
+                      durationMinutes: match.duration_minutes, ageGroup: match.age_group,
+                    }} />
+                  )}
                 </div>
               </div>
 

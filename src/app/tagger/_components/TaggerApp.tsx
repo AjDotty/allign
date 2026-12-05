@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import VideoPlayer, { SPEEDS, type VideoHandle, type Marker } from './video/VideoPlayer'
 import CodePanel from './CodePanel'
 import HelpTour, { useTourAutoOpen } from './HelpTour'
+import { LineupButton } from '@/components/LineupEditor'
 import EventEditor from './EventEditor'
 import FilterBar from './FilterBar'
 import Charts from './Charts'
@@ -112,16 +113,20 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
       setLoaded({ matchId, error: loadErr })
       void sync.flush()
 
-      const { data: rows } = await supabase.from('match_lineups').select('player_id, position_group, team, players(id, name, shirt_number)').eq('match_id', matchId)
+      const players = await fetchLineup(supabase, matchId)
       if (cancelled) return
-      const players = (rows ?? []).flatMap(r => {
-        const p = r.players as unknown as { id: string; name: string; shirt_number: number | null } | { id: string; name: string; shirt_number: number | null }[] | null
-        return (Array.isArray(p) ? p : p ? [p] : []).map(x => ({ id: x.id, name: x.name, shirt_number: x.shirt_number, position_group: (r.position_group as string) ?? null, team: (r.team as string) ?? null, inLineup: true }))
-      })
       setLineup({ matchId, players })
     })()
     return () => { cancelled = true; unsub(); sync.dispose(); syncRef.current = null }
   }, [matchId, supabase, features.playerId])
+
+  /** After the lineup editor closes: new / removed players show in the picker straight away. */
+  const reloadLineup = useCallback(async () => {
+    if (!matchId) return
+    const players = await fetchLineup(supabase, matchId)
+    setLineup({ matchId, players })
+    router.refresh() // players created in the editor join the club roster too
+  }, [matchId, supabase, router])
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -614,6 +619,13 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
             )}
           </>
         )}
+        {match && !isTagger && organisationId && (
+          <LineupButton
+            match={{ id: match.id, organisationId, label: matchLabel(match), homeTeam: match.home_team, awayTeam: match.away_team }}
+            onChanged={() => void reloadLineup()}
+            style={ghostBtn}
+          />
+        )}
         <button type="button" onClick={() => setTourOpen(true)} title="Step-by-step guide to the tagger" style={{ ...ghostBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <span style={{ width: 16, height: 16, borderRadius: 9999, background: '#111', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '16px', textAlign: 'center' }}>?</span>
           Help
@@ -827,7 +839,17 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
   )
 }
 
-// ─── Small pieces ────────────────────────────────────────────────────────────
+// ─── Small pieces
+
+async function fetchLineup(supabase: ReturnType<typeof createClient>, matchId: string): Promise<SquadPlayer[]> {
+  const { data: rows } = await supabase.from('match_lineups').select('player_id, position_group, team, players(id, name, shirt_number)').eq('match_id', matchId)
+  return (rows ?? []).flatMap(r => {
+    const p = r.players as unknown as { id: string; name: string; shirt_number: number | null } | { id: string; name: string; shirt_number: number | null }[] | null
+    return (Array.isArray(p) ? p : p ? [p] : []).map(x => ({ id: x.id, name: x.name, shirt_number: x.shirt_number, position_group: (r.position_group as string) ?? null, team: (r.team as string) ?? null, inLineup: true }))
+  })
+}
+
+// ────────────────────────────────────────────────────────────
 
 function EventRow({ e, color, active, half, onClick, onDelete }: { e: TagEvent; color: string; active: boolean; half: number | null; onClick: () => void; onDelete: () => void }) {
   return (
