@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import VideoPlayer, { SPEEDS, type VideoHandle, type Marker } from './video/VideoPlayer'
 import CodePanel from './CodePanel'
+import HelpTour, { useTourAutoOpen } from './HelpTour'
 import EventEditor from './EventEditor'
 import FilterBar from './FilterBar'
 import Charts from './Charts'
@@ -41,6 +42,7 @@ const FPS_OPTIONS = [25, 30, 50, 60]
 
 export default function TaggerApp({ matches: initialMatches, venues, orgName, organisationId, roster, clubTemplate, features, initialMatchId, setupError, role, initialTab }: Props) {
   const isTagger = role === 'tagger'
+  const [tourOpen, setTourOpen] = useTourAutoOpen(role)
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const video = useRef<VideoHandle>(null)
@@ -556,6 +558,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
         <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0 }}>Tagger</h1>
         <select
           aria-label="Match"
+          data-tour="match"
           value={matchId ?? ''}
           onChange={e => chooseMatch(e.target.value)}
           style={{ border: '1px solid #E5E7EB', borderRadius: '8px', padding: '7px 10px', fontSize: '14px', fontFamily: 'inherit', minWidth: 240 }}
@@ -590,6 +593,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               <button
                 type="button"
                 onClick={() => void submitForReview()}
+                data-tour="handover"
                 disabled={handover.busy || !events.length}
                 title="Save everything and send this match to your reviewer"
                 style={{ ...ghostBtn, background: '#111', color: '#fff', borderColor: '#111' }}
@@ -600,6 +604,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
             <button
               type="button"
               onClick={() => void sendToVei()}
+              data-tour="handover"
               disabled={!features.veiLink || sendingVei || !events.length}
               title={features.veiLink ? 'Write graded squad actions into this match’s VEI events' : 'Needs the tagger part-2 migration'}
               style={{ ...ghostBtn, background: features.veiLink ? '#111' : '#F3F4F6', color: features.veiLink ? '#fff' : '#9CA3AF', borderColor: features.veiLink ? '#111' : '#E5E7EB' }}
@@ -609,6 +614,10 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
             )}
           </>
         )}
+        <button type="button" onClick={() => setTourOpen(true)} title="Step-by-step guide to the tagger" style={{ ...ghostBtn, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ width: 16, height: 16, borderRadius: 9999, background: '#111', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '16px', textAlign: 'center' }}>?</span>
+          Help
+        </button>
         {!isTagger && <Link href={`/tagger/import${matchId ? `?match=${matchId}` : ''}`} style={{ ...ghostBtn, textDecoration: 'none' }}>Import tags</Link>}
       </div>
 
@@ -695,6 +704,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               <div style={{ fontSize: '12px', color: '#6B7280', marginBottom: 6 }}>Last video used for this match: <strong>{match.video_file}</strong></div>
             )}
 
+            <div data-tour="video">
             <VideoPlayer
               key={halves ? `half-${activeHalf}` : 'single'}
               ref={video}
@@ -711,8 +721,9 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               }}
               emptyLabel={halves ? `Drop the half-${activeHalf} video here or click to open (it stays on this computer)` : undefined}
             />
+            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '12px 0 8px' }}>
+            <div data-tour="team" style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '12px 0 8px' }}>
               <span style={sectionLabel}>Tag</span>
               <span style={{ fontSize: '12px', color: '#6B7280' }}>Team for new tags (`):</span>
               {teams.map(t => (
@@ -721,6 +732,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               <span style={{ flex: 1 }} />
               {flash && <span style={{ fontSize: '12px', background: '#111', color: '#fff', borderRadius: 9999, padding: '3px 10px' }}>{flash}</span>}
             </div>
+            <div data-tour="codes">
             <CodePanel
               template={template}
               counts={counts}
@@ -730,12 +742,13 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               shared={features.templates && !!organisationId}
               canEdit={!isTagger}
             />
+            </div>
             <Shortcuts template={template} canGrade={!isTagger} />
           </div>
 
           {/* Right: tabs */}
           <div style={{ flex: '1 1 360px', minWidth: 0, border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px 16px', position: 'sticky', top: 12, maxHeight: 'calc(100vh - 24px)', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', gap: '18px', borderBottom: '1px solid #E5E7EB', marginBottom: '12px' }}>
+            <div data-tour="tabs" style={{ display: 'flex', gap: '18px', borderBottom: '1px solid #E5E7EB', marginBottom: '12px' }}>
               {([['tag', `Live (${events.length})`], ['review', `Review${ungraded ? ` · ${ungraded} ungraded` : ''}`], ['charts', 'Charts']] as const).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} style={{
                   background: 'none', border: 'none', padding: '6px 0', fontSize: '13px', fontFamily: 'inherit', cursor: 'pointer',
@@ -769,7 +782,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               <Charts events={filtered} dims={dims} onSelect={id => { setTab('review'); selectEvent(id) }} />
             ) : (
               <>
-                <div ref={listRef} style={{ maxHeight: tab === 'tag' ? 200 : 280, overflowY: 'auto', border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 14 }}>
+                <div ref={listRef} data-tour="events" style={{ maxHeight: tab === 'tag' ? 200 : 280, overflowY: 'auto', border: '1px solid #E5E7EB', borderRadius: 8, marginBottom: 14 }}>
                   {(tab === 'tag' ? events.slice(-60).reverse() : filtered).map(e => (
                     <EventRow
                       key={e.id}
@@ -809,6 +822,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
           </div>
         </div>
       )}
+      <HelpTour open={tourOpen} onClose={() => setTourOpen(false)} isTagger={isTagger} keys={{ success: template.successKey, fail: template.failKey }} />
     </div>
   )
 }
@@ -887,7 +901,7 @@ function Shortcuts({ template, canGrade }: { template: Template; canGrade: boole
     ['Enter', 'replay clip'], ['⌫', 'delete selected tag'], ['Esc', 'leave a text box'],
   ]
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 14, fontSize: '12px', color: '#6B7280' }}>
+    <div data-tour="shortcuts" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 14, fontSize: '12px', color: '#6B7280' }}>
       {rows.map(([k, d]) => (
         <span key={k}><kbd style={{ background: '#F3F4F6', borderRadius: 4, padding: '1px 5px', color: '#111', fontFamily: 'inherit' }}>{k}</kbd> {d}</span>
       ))}
