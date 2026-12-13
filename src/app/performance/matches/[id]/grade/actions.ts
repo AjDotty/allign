@@ -231,7 +231,10 @@ export async function computeVEI(
       const vei = volumeScore * 0.30 + efficiencyScore * 0.35 + impactScore * 0.35
       const veiIndex = Math.round(vei / 10 * 10) / 10
 
-      const isValid = m.hasHvDef
+      // Valid needs at least one HV defensive action, except for goalkeepers: their saves and
+      // distribution aren't VEI actions, so they could otherwise never be valid.
+      const isGoalkeeper = m.positionGroup === 'GK'
+      const isValid = m.hasHvDef || isGoalkeeper
       const invalidReason = isValid ? null : 'No HV Defensive Action graded'
 
       upsertRows.push({
