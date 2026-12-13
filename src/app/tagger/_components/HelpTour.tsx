@@ -18,13 +18,13 @@ function steps(isTagger: boolean, keys: { success: string; fail: string }): Step
     {
       title: 'Welcome to the tagger',
       body: isTagger
-        ? <>You’ll watch a match, tag every action, and send it to your coach for review. This takes about a minute. You can reopen it from <strong>Help</strong> at the top.</>
+        ? <>You’ll watch a match, tag every action, then send it to your manager, who reviews it and does the final grading. This guide takes about a minute. You can reopen it from <strong>Help</strong> at the top.</>
         : <>Tag a match, review it, grade it and send it to VEI. You can reopen this guide from <strong>Help</strong> at the top.</>,
     },
     {
       title: '1. Pick the match',
       target: 'match',
-      body: <>Choose the fixture from this list. {isTagger ? 'Your coach sets the matches up for you.' : 'New fixtures are created under Matches → New Match.'}</>,
+      body: <>Choose the fixture from this list. {isTagger ? 'Your manager sets the matches up for you.' : 'New fixtures are created under Matches → New Match.'}</>,
     },
     {
       title: '2. Open the video',
@@ -61,7 +61,7 @@ function steps(isTagger: boolean, keys: { success: string; fail: string }): Step
     ? [{
         title: '8. Send it for review',
         target: 'handover',
-        body: <>When you’ve finished the match, press <strong>Submit for review</strong>. Your coach gets a notification and adds results and grades. Added more tags afterwards? Just submit again.</>,
+        body: <>When you’ve finished the match, press <strong>Submit for review</strong>. It goes to your manager, who gets a notification, checks your tags and does the final grading. You don’t grade or send anything anywhere else. Added more tags afterwards? Just submit again.</>,
       }]
     : [
         {
@@ -94,11 +94,39 @@ export function useTourAutoOpen(role: string | null): [boolean, (open: boolean) 
   return [open, set]
 }
 
+/** The name shown on the highlight and in the card for each part of the screen. */
+function subjectFor(target: string | undefined, isTagger: boolean): string | null {
+  switch (target) {
+    case 'match': return 'Match picker'
+    case 'video': return 'Match video'
+    case 'codes': return 'Tag buttons'
+    case 'team': return 'Team for new tags'
+    case 'events': return 'Your tags'
+    case 'shortcuts': return 'Keyboard shortcuts'
+    case 'tabs': return 'Review tab'
+    case 'handover': return isTagger ? 'Submit for review' : 'Send to VEI & exports'
+    default: return null
+  }
+}
+
+const BLUE = '#2563EB'
+
 export default function HelpTour({ open, onClose, isTagger, keys }: { open: boolean; onClose: () => void; isTagger: boolean; keys: { success: string; fail: string } }) {
   const all = steps(isTagger, keys)
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
+  const [cardH, setCardH] = useState(240)
+  const [cardEl, setCardEl] = useState<HTMLDivElement | null>(null)
   const step = all[Math.min(i, all.length - 1)]
+  const subject = subjectFor(step.target, isTagger)
+
+  // Measure the card so it can sit right next to the highlight.
+  useLayoutEffect(() => {
+    if (!cardEl) return
+    const ro = new ResizeObserver(() => setCardH(cardEl.offsetHeight))
+    ro.observe(cardEl)
+    return () => ro.disconnect()
+  }, [cardEl])
 
   // Find and follow the highlighted element (it may scroll or resize).
   useLayoutEffect(() => {
@@ -131,33 +159,83 @@ export default function HelpTour({ open, onClose, isTagger, keys }: { open: bool
   if (!open) return null
   const last = i === all.length - 1
   const pad = 6
-  // Keep the card off the highlighted element: bottom-right by default, top-right if it would cover it.
-  const coversTarget = !!rect && typeof window !== 'undefined'
-    && rect.bottom > window.innerHeight - 280 && rect.right > window.innerWidth - 420
+  const gap = 16
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth
+  const vh = typeof window === 'undefined' ? 768 : window.innerHeight
+  const cardW = Math.min(380, vw - 32)
+
+  // Place the card next to the highlight (below it, else above it, else the corner) with an arrow pointing at it.
+  let card: React.CSSProperties = { right: 24, bottom: 24 }
+  let arrow: { side: 'top' | 'bottom'; x: number } | null = null
+  if (rect) {
+    const left = Math.min(Math.max(rect.left, 16), vw - cardW - 16)
+    const below = rect.bottom + pad + gap
+    const above = rect.top - pad - gap - cardH
+    const pointX = Math.min(Math.max(rect.left + Math.min(rect.width / 2, 60) - left, 24), cardW - 24)
+    if (below + cardH <= vh - 12) { card = { left, top: below }; arrow = { side: 'top', x: pointX } }
+    else if (above >= 12) { card = { left, top: above }; arrow = { side: 'bottom', x: pointX } }
+    else if (rect.bottom > vh - 280 && rect.right > vw - 420) card = { right: 24, top: 24 }
+  }
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Tagger walkthrough" style={{ position: 'fixed', inset: 0, zIndex: 100, fontFamily: 'Inter, sans-serif' }}>
       {/* Dim everything except the highlighted element */}
+      <style>{`
+        @keyframes allign-tour-pulse {
+          0%   { box-shadow: 0 0 0 9999px rgba(17,17,17,0.6), 0 0 0 0 rgba(37,99,235,0.65); }
+          70%  { box-shadow: 0 0 0 9999px rgba(17,17,17,0.6), 0 0 0 14px rgba(37,99,235,0); }
+          100% { box-shadow: 0 0 0 9999px rgba(17,17,17,0.6), 0 0 0 0 rgba(37,99,235,0); }
+        }
+        @media (prefers-reduced-motion: reduce) { .allign-tour-spot { animation: none !important; } }
+      `}</style>
       {rect ? (
-        <div style={{
-          position: 'fixed', left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2,
-          borderRadius: 10, boxShadow: '0 0 0 9999px rgba(17,17,17,0.45)', outline: '2px solid #3B82F6', transition: 'all 0.2s', pointerEvents: 'none',
-        }} />
+        <>
+          <div className="allign-tour-spot" style={{
+            position: 'fixed', left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2,
+            borderRadius: 12, border: `3px solid ${BLUE}`, boxShadow: '0 0 0 9999px rgba(17,17,17,0.6)',
+            animation: 'allign-tour-pulse 1.6s ease-out infinite', transition: 'left 0.25s, top 0.25s, width 0.25s, height 0.25s', pointerEvents: 'none',
+          }} />
+          {subject && (
+            <div style={{
+              // Above the highlight, unless the card is up there, then below it (or just inside if there's no room).
+              position: 'fixed', left: Math.max(rect.left - pad, 8),
+              top: arrow?.side === 'bottom'
+                ? (rect.bottom + pad + 8 + 26 <= vh ? rect.bottom + pad + 8 : rect.bottom - pad - 30)
+                : (rect.top - pad - 30 >= 8 ? rect.top - pad - 30 : rect.top - pad + 6),
+              background: BLUE, color: '#fff', fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 9999,
+              boxShadow: '0 4px 12px rgba(37,99,235,0.35)', pointerEvents: 'none', transition: 'left 0.25s, top 0.25s', whiteSpace: 'nowrap',
+            }}>
+              {subject}
+            </div>
+          )}
+        </>
       ) : (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(17,17,17,0.45)' }} onClick={close} />
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(17,17,17,0.6)' }} onClick={close} />
       )}
 
       {/* The card */}
-      <div style={{
-        position: 'fixed', right: 24, ...(coversTarget ? { top: 24 } : { bottom: 24 }), width: 'min(380px, calc(100vw - 32px))', background: '#fff', color: '#111',
-        borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)', padding: '18px 20px 16px',
+      <div ref={setCardEl} style={{
+        position: 'fixed', ...card, width: cardW, background: '#fff', color: '#111',
+        borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.3)', padding: '18px 20px 16px', transition: 'left 0.25s, top 0.25s',
       }}>
+        {arrow && (
+          <span aria-hidden style={{
+            position: 'absolute', left: arrow.x - 8, [arrow.side]: -8, width: 16, height: 16, background: '#fff', transform: 'rotate(45deg)',
+            boxShadow: arrow.side === 'top' ? '-2px -2px 4px rgba(0,0,0,0.06)' : '2px 2px 4px rgba(0,0,0,0.06)',
+          }} />
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#3B82F6' }}>Tagger guide</span>
+          <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: BLUE }}>Tagger guide</span>
           <span style={{ fontSize: 11, color: '#9CA3AF' }}>{i + 1} / {all.length}</span>
           <span style={{ flex: 1 }} />
           <button type="button" onClick={close} aria-label="Close guide" style={{ background: 'none', border: 'none', fontSize: 18, lineHeight: 1, color: '#9CA3AF', cursor: 'pointer' }}>×</button>
         </div>
+        {subject && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#EFF6FF', color: BLUE, border: '1px solid #BFDBFE', borderRadius: 9999, padding: '2px 10px', fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
+            <span style={{ width: 7, height: 7, borderRadius: 9999, background: BLUE }} />
+            {subject}
+          </div>
+        )}
         <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>{step.title}</div>
         <div style={{ fontSize: 14, lineHeight: 1.55, color: '#374151' }}>{step.body}</div>
 
