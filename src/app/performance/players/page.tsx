@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import PlayerCard from './PlayerCard'
@@ -38,7 +39,7 @@ export default async function PlayersPage() {
   if (playerIds.length > 0) {
     const { data: veiRows } = await supabase
       .from('player_match_vei')
-      .select('player_id, vei_index')
+      .select(`player_id, vei_index, ${RATING_COLUMNS}`)
       .in('player_id', playerIds)
       .eq('is_valid', true)
       .not('vei_index', 'is', null)
@@ -46,7 +47,7 @@ export default async function PlayersPage() {
     for (const row of veiRows ?? []) {
       if (row.vei_index === null) continue
       if (!veiByPlayer[row.player_id]) veiByPlayer[row.player_id] = 0
-      veiByPlayer[row.player_id] = (veiByPlayer[row.player_id] ?? 0) + row.vei_index
+      veiByPlayer[row.player_id] = (veiByPlayer[row.player_id] ?? 0) + matchRating(row) // 3–10 match rating
     }
     // Convert sums to averages
     const counts: Record<string, number> = {}

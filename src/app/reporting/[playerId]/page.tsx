@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -115,14 +116,14 @@ export default async function PlayerReportPage({
 
     supabase
       .from('player_match_vei')
-      .select('vei_index, volume_score, efficiency_score, impact_score, is_valid, match_id, matches(id, date, opponent)')
+      .select(`vei_index, volume_score, efficiency_score, impact_score, is_valid, match_id, ${RATING_COLUMNS}, matches(id, date, opponent)`)
       .eq('player_id', playerId)
       .eq('is_valid', true)
       .not('vei_index', 'is', null),
 
     supabase
       .from('player_match_vei')
-      .select('player_id, vei_index, position_group')
+      .select(`player_id, vei_index, position_group, ${RATING_COLUMNS}`)
       .eq('organisation_id', organisationId)
       .eq('is_valid', true)
       .not('vei_index', 'is', null),
@@ -162,7 +163,7 @@ export default async function PlayerReportPage({
     return aDate.localeCompare(bDate)
   })
 
-  const avgVei    = mean(validVeis.map(r => r.vei_index as number))
+  const avgVei    = mean(validVeis.map(r => matchRating(r)))
   const avgVolume = mean(validVeis.map(r => r.volume_score as number).filter(Boolean))
   const avgEfficiency = mean(validVeis.map(r => r.efficiency_score as number).filter(Boolean))
   const avgImpact = mean(validVeis.map(r => r.impact_score as number).filter(Boolean))
@@ -175,19 +176,19 @@ export default async function PlayerReportPage({
 
   // Squad & position stats
   const squadVeis = squadVeiData ?? []
-  const squadAllVeis = squadVeis.map(r => r.vei_index as number)
+  const squadAllVeis = squadVeis.map(r => matchRating(r))
   const squadAvg = mean(squadAllVeis)
 
   const positionVeis = squadVeis
     .filter(r => r.position_group === player.position_group)
-    .map(r => r.vei_index as number)
+    .map(r => matchRating(r))
   const positionAvg = mean(positionVeis)
 
   // Per-player avg for ranking
   const playerAvgMap: Record<string, number[]> = {}
   for (const r of squadVeis) {
     if (!playerAvgMap[r.player_id]) playerAvgMap[r.player_id] = []
-    playerAvgMap[r.player_id].push(r.vei_index as number)
+    playerAvgMap[r.player_id].push(matchRating(r))
   }
   const sorted = Object.entries(playerAvgMap)
     .map(([id, vals]) => ({ id, avg: mean(vals) }))
@@ -212,7 +213,7 @@ export default async function PlayerReportPage({
     const date     = (m as any)?.date ?? ''
     return {
       label: opponent.length > 8 ? opponent.slice(0, 7) + '…' : opponent,
-      vei: r.vei_index as number,
+      vei: matchRating(r),
       opponent,
       date: date ? formatDate(date) : '',
     }

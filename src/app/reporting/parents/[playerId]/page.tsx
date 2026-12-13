@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating, ratingColor } from '@/lib/vei/rating'
 import { createServiceClient } from '@/lib/supabase/service'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -22,9 +23,7 @@ function formatDate(iso: string): string {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 function veiDotColor(vei: number): string {
-  if (vei >= 6) return '#16A34A'
-  if (vei >= 3) return '#D97706'
-  return '#DC2626'
+  return ratingColor(vei) // 3–10 match rating bands
 }
 
 // ─── Shared shell ─────────────────────────────────────────────────────────────
@@ -103,7 +102,7 @@ export default async function ParentsReportPage({
 
     supabase
       .from('player_match_vei')
-      .select('vei_index, is_valid, match_id, matches(id, date, opponent)')
+      .select(`vei_index, is_valid, match_id, ${RATING_COLUMNS}, matches(id, date, opponent)`)
       .eq('player_id', playerId)
       .eq('is_valid', true)
       .not('vei_index', 'is', null),
@@ -199,10 +198,10 @@ export default async function ParentsReportPage({
           {formDots.map((dot, i) => (
             <div
               key={i}
-              title={dot ? `${(dot.vei_index as number).toFixed(1)} VEI` : 'No data'}
+              title={dot ? `${matchRating(dot).toFixed(1)} VEI` : 'No data'}
               style={{
                 width: '14px', height: '14px', borderRadius: '50%',
-                background: dot ? veiDotColor(dot.vei_index as number) : 'transparent',
+                background: dot ? veiDotColor(matchRating(dot)) : 'transparent',
                 border: dot ? 'none' : '1.5px solid #D1D5DB',
               }}
             />
@@ -223,7 +222,7 @@ export default async function ParentsReportPage({
           <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
             {last3.map((row, i) => {
               const m = (Array.isArray(row.matches) ? row.matches[0] : row.matches) as any
-              const vei = row.vei_index as number
+              const vei = matchRating(row)
               return (
                 <div
                   key={i}

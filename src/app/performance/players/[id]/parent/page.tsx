@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import ParentReport from '../_components/ParentReport'
@@ -15,10 +16,11 @@ function formatMatchLabel(opponent: string, date: string): string {
 }
 
 function veiSentence(firstName: string, vei: number): string {
+  // 3–10 match rating: 6.0 is a neutral game.
   if (vei >= 8)   return `Excellent game from ${firstName} — one of their best performances this season.`
-  if (vei >= 6.5) return `Good game from ${firstName} — involved in plenty of positive moments.`
-  if (vei >= 5)   return `Solid game from ${firstName} — a decent contribution with some good moments.`
-  if (vei >= 3.5) return `${firstName} had a decent game with some encouraging moments throughout.`
+  if (vei >= 7)   return `Good game from ${firstName} — involved in plenty of positive moments.`
+  if (vei >= 6)   return `Solid game from ${firstName} — a decent contribution with some good moments.`
+  if (vei >= 5)   return `${firstName} had a decent game with some encouraging moments throughout.`
   return `A quieter game for ${firstName} — these happen and there's plenty to build on.`
 }
 
@@ -86,7 +88,7 @@ export default async function ParentReportPage({
 
   const { data: veiData } = await supabase
     .from('player_match_vei')
-    .select('match_id, vei_index, is_valid, matches(opponent, date)')
+    .select(`match_id, vei_index, is_valid, ${RATING_COLUMNS}, matches(opponent, date)`)
     .eq('player_id', playerId)
 
   const { data: profileRow } = await supabase
@@ -106,7 +108,7 @@ export default async function ParentReportPage({
     const mArr = Array.isArray(row.matches) ? row.matches : row.matches ? [row.matches] : []
     const m = (mArr[0] as any) ?? null
     if (!m || !row.is_valid || row.vei_index === null) return []
-    return [{ matchId: row.match_id as string, vei: row.vei_index as number, opponent: m.opponent as string, date: m.date as string }]
+    return [{ matchId: row.match_id as string, vei: matchRating(row), opponent: m.opponent as string, date: m.date as string }]
   }).sort((a, b) => b.date.localeCompare(a.date))
 
   const lastMatch = veiRows[0] ?? null

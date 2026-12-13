@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import MatchEventList, { type EventItem } from './MatchEventList'
+import { ratingColor } from '@/lib/vei/rating'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -177,7 +178,7 @@ export default function MatchTabs({
 
                   {/* VEI Index */}
                   <div style={{ textAlign: 'right', flexShrink: 0, minWidth: '48px' }}>
-                    <div style={{ fontSize: '24px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
+                    <div style={{ fontSize: '24px', fontWeight: 700, color: ratingColor(row.veiIndex), lineHeight: 1 }}>
                       {fmt1dp(row.veiIndex)}
                     </div>
                     <div style={{ fontSize: '10px', color: '#9CA3AF', marginTop: '2px', letterSpacing: '0.05em', textTransform: 'uppercase' }}>

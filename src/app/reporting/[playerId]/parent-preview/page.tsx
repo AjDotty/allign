@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -86,7 +87,7 @@ export default async function ParentPreviewPage({
 
     supabase
       .from('player_match_vei')
-      .select('match_id, vei_index, is_valid, matches(opponent, date)')
+      .select(`match_id, vei_index, is_valid, ${RATING_COLUMNS}, matches(opponent, date)`)
       .eq('player_id', playerId),
 
     supabase
@@ -116,7 +117,7 @@ export default async function ParentPreviewPage({
   const lastMatch = sortedVei[0] ?? null
   const prevMatch = sortedVei[1] ?? null
   const veiChange = lastMatch && prevMatch
-    ? (lastMatch.vei_index as number) - (prevMatch.vei_index as number)
+    ? matchRating(lastMatch) - matchRating(prevMatch)
     : null
 
   // ── Profile & org avg ─────────────────────────────────────────────────────────
@@ -304,7 +305,7 @@ export default async function ParentPreviewPage({
     // ── AI call ─────────────────────────────────────────────────────────────────
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (apiKey && lastMatch) {
-      const vei = lastMatch.vei_index as number
+      const vei = matchRating(lastMatch)
       let changeSuffix = ''
       if (veiChange !== null) {
         if (veiChange > 0.5) changeSuffix = ' (up from last game)'
@@ -415,7 +416,7 @@ NO-COMPARISON RULE: Never compare this player to other players, to squad ranking
           organisationId={organisationId}
           draft={draft}
           savedDraft={savedDraft}
-          vei={lastMatch ? (lastMatch.vei_index as number) : null}
+          vei={lastMatch ? matchRating(lastMatch) : null}
           veiChange={veiChange}
           radarData={radarData}
           wellClip={wellClip}

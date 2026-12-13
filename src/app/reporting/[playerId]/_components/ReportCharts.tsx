@@ -50,7 +50,7 @@ export default function ReportCharts({
                 axisLine={false} tickLine={false} interval={0}
               />
               <YAxis
-                domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]}
+                domain={[3, 10]} ticks={[3, 4, 5, 6, 7, 8, 9, 10]}
                 tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}
                 axisLine={false} tickLine={false}
               />

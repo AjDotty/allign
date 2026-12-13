@@ -49,8 +49,8 @@ export default function VEITrendChart({
           width={60}
         />
         <YAxis
-          domain={[0, 10]}
-          ticks={[0, 2, 4, 6, 8, 10]}
+          domain={[3, 10]}
+          ticks={[3, 4, 5, 6, 7, 8, 9, 10]}
           tick={{ fontSize: 11, fill: '#9CA3AF', fontFamily: 'Inter, sans-serif' }}
           axisLine={false}
           tickLine={false}

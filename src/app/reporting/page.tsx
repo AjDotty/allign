@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -55,7 +56,7 @@ export default async function ReportingPage() {
 
     supabase
       .from('player_match_vei')
-      .select('player_id, vei_index, match_id')
+      .select(`player_id, vei_index, match_id, ${RATING_COLUMNS}`)
       .eq('organisation_id', organisationId)
       .eq('is_valid', true)
       .not('vei_index', 'is', null),
@@ -84,7 +85,7 @@ export default async function ReportingPage() {
   const veiByPlayer: Record<string, { veis: number[]; matches: Set<string> }> = {}
   for (const row of veiData ?? []) {
     if (!veiByPlayer[row.player_id]) veiByPlayer[row.player_id] = { veis: [], matches: new Set() }
-    veiByPlayer[row.player_id].veis.push(row.vei_index as number)
+    veiByPlayer[row.player_id].veis.push(matchRating(row))
     veiByPlayer[row.player_id].matches.add(row.match_id)
   }
 

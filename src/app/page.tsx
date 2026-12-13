@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { RATING_COLUMNS, matchRating, type RatingInput } from '@/lib/vei/rating'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 
@@ -74,7 +75,7 @@ export default async function DashboardPage() {
 
     supabase
       .from('matches')
-      .select('id, opponent, date, age_group, home_away, player_match_vei(vei_index, is_valid)')
+      .select(`id, opponent, date, age_group, home_away, player_match_vei(vei_index, is_valid, ${RATING_COLUMNS})`)
       .eq('organisation_id', organisationId)
       .order('date', { ascending: false }),
 
@@ -85,7 +86,7 @@ export default async function DashboardPage() {
 
     supabase
       .from('player_match_vei')
-      .select('player_id, vei_index, players(id, name, position_group)')
+      .select(`player_id, vei_index, ${RATING_COLUMNS}, players(id, name, position_group)`)
       .eq('organisation_id', organisationId)
       .eq('is_valid', true),
   ])
@@ -112,7 +113,7 @@ export default async function DashboardPage() {
     if (!veiByPlayer[row.player_id]) {
       veiByPlayer[row.player_id] = { name: p?.name ?? 'Unknown', posGroup: p?.position_group ?? null, veis: [] }
     }
-    veiByPlayer[row.player_id].veis.push(row.vei_index)
+    veiByPlayer[row.player_id].veis.push(matchRating(row)) // 3–10 match rating
   }
   const topPlayers = Object.entries(veiByPlayer)
     .map(([id, { name, posGroup, veis }]) => ({ id, name, posGroup, avgVei: mean(veis) }))
@@ -240,8 +241,8 @@ export default async function DashboardPage() {
             ) : (
               recentMatches.map((m, i) => {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const matchVei = (m as any).player_match_vei as Array<{ vei_index: number | null; is_valid: boolean }> ?? []
-                const validVeis = matchVei.filter(r => r.is_valid && r.vei_index !== null).map(r => r.vei_index as number)
+                const matchVei = (m as any).player_match_vei as Array<RatingInput & { vei_index: number | null; is_valid: boolean }> ?? []
+                const validVeis = matchVei.filter(r => r.is_valid && r.vei_index !== null).map(r => matchRating(r))
                 const avgVei = validVeis.length > 0 ? mean(validVeis) : null
                 const isGraded = validVeis.length > 0
 

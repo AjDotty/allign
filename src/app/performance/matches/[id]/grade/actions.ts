@@ -1,5 +1,6 @@
 'use server'
 
+import { matchRating, type RatingInput } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 
 function mean(arr: number[]): number {
@@ -16,6 +17,8 @@ function percentileRank(values: number[], value: number): number {
 type VEIResult = {
   playerName: string
   veiIndex: number
+  /** 3–10 match rating shown to people (veiIndex stays the raw stored VEI) */
+  rating: number
   isValid: boolean
   positionGroup: string
   profile?: {
@@ -281,6 +284,7 @@ export async function computeVEI(
       results.push({
         playerName: m.playerName,
         veiIndex,
+        rating: matchRating(upsertRows[upsertRows.length - 1] as RatingInput),
         isValid,
         positionGroup: m.positionGroup,
       })

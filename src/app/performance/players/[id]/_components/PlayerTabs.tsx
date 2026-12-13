@@ -1,5 +1,6 @@
 'use client'
 
+import { ratingColor } from '@/lib/vei/rating'
 import { useState } from 'react'
 import Link from 'next/link'
 import PlayerRadarChart, { type RadarDimension } from './RadarChart'
@@ -599,7 +600,7 @@ export default function PlayerTabs({
                   <div style={{ padding: '11px 12px', fontSize: '12px', color: '#6B7280' }}>{formatDate(row.date)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 500, color: '#111111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.opponent}</div>
                   <div style={{ padding: '11px 12px', fontSize: '12px', color: '#6B7280' }}>{row.ageGroup ?? '—'}</div>
-                  <div style={{ padding: '11px 12px', fontSize: '14px', fontWeight: 700, color: '#111111' }}>{fmt1(row.veiIndex)}</div>
+                  <div style={{ padding: '11px 12px', fontSize: '14px', fontWeight: 700, color: row.veiIndex !== null ? ratingColor(row.veiIndex) : '#111111' }}>{fmt1(row.veiIndex)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 600, color: metricColor(row.volumeScore, avgVolume) }}>{fmt1(row.volumeScore)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 600, color: metricColor(row.efficiencyScore, avgEfficiency) }}>{fmt1(row.efficiencyScore)}</div>
                   <div style={{ padding: '11px 12px', fontSize: '13px', fontWeight: 600, color: metricColor(row.impactScore, avgImpact) }}>{fmt1(row.impactScore)}</div>

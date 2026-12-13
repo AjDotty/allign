@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import MatchTabs, { type VeiRow } from './_components/MatchTabs'
 import { LineupButton } from '@/components/LineupEditor'
+import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { type EventItem } from './_components/MatchEventList'
 import MetricaDownloadButton from '../_components/MetricaDownloadButton'
 
@@ -66,9 +67,8 @@ export default async function MatchDetailPage({
   // Fetch VEI rows joined with players
   const { data: veiData } = await supabase
     .from('player_match_vei')
-    .select('player_id, position_group, volume_score, efficiency_score, impact_score, vei_index, is_valid, invalid_reason, players(id, name, shirt_number)')
+    .select(`player_id, position_group, volume_score, efficiency_score, impact_score, vei_index, is_valid, invalid_reason, ${RATING_COLUMNS}, players(id, name, shirt_number)`)
     .eq('match_id', matchId)
-    .order('vei_index', { ascending: false })
 
   // Fetch lineups for squad count
   const { count: squadCount } = await supabase
@@ -96,11 +96,11 @@ export default async function MatchDetailPage({
       volumeScore: row.volume_score,
       efficiencyScore: row.efficiency_score,
       impactScore: row.impact_score,
-      veiIndex: row.vei_index,
+      veiIndex: matchRating(row), // 3–10 match rating (raw VEI stays in vei_index)
       isValid: row.is_valid,
       invalidReason: row.invalid_reason,
     }
-  })
+  }).sort((a, b) => (b.veiIndex ?? 0) - (a.veiIndex ?? 0))
 
   // ── Process events ─────────────────────────────────────────────────────────
 

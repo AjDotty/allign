@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/tagger/*.test.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/lib/tagger/*.test.ts src/lib/vei/*.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",

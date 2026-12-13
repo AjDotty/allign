@@ -1,3 +1,4 @@
+import { RATING_COLUMNS, matchRating, ratingColor } from '@/lib/vei/rating'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -34,9 +35,7 @@ function avatarColor(name: string): string {
 
 function veiDotColor(vei: number | null, valid: boolean | null): string {
   if (!valid || vei === null) return '#D1D5DB'
-  if (vei >= 6) return '#22C55E'
-  if (vei >= 4) return '#F59E0B'
-  return '#EF4444'
+  return ratingColor(vei) // 3–10 match rating bands
 }
 
 function ordinal(n: number): string {
@@ -101,7 +100,7 @@ export default async function PlayerProfilePage({
   // Fetch all player_match_vei rows for this player joined with matches
   const { data: veiData } = await supabase
     .from('player_match_vei')
-    .select('match_id, vei_index, volume_score, efficiency_score, impact_score, is_valid, shotvol_rate, att3_rate, dribble_rate, goal_rate, bigchance_rate, hvdef_rate, hvdef_grade, pass_grade, carry_grade, matches(id, opponent, date, age_group)')
+    .select('match_id, vei_index, volume_score, efficiency_score, impact_score, is_valid, minutes_played, weighted_involvement, dribble_grade, shot_grade, shotvol_rate, att3_rate, dribble_rate, goal_rate, bigchance_rate, hvdef_rate, hvdef_grade, pass_grade, carry_grade, matches(id, opponent, date, age_group)')
     .eq('player_id', playerId)
 
   // Fetch match_events for this player (full detail for pitch map + events table)
@@ -128,7 +127,7 @@ export default async function PlayerProfilePage({
   // Fetch org-wide avg VEI per player for leaderboard (also used for position group ranking)
   const { data: orgVeiData } = await supabase
     .from('player_match_vei')
-    .select('player_id, vei_index, volume_score, efficiency_score, impact_score, players(name, position_group)')
+    .select(`player_id, vei_index, volume_score, efficiency_score, impact_score, ${RATING_COLUMNS}, players(name, position_group)`)
     .eq('organisation_id', organisationId)
     .eq('is_valid', true)
 
@@ -143,7 +142,7 @@ export default async function PlayerProfilePage({
       opponent: m.opponent,
       date: m.date,
       ageGroup: m.age_group ?? null,
-      veiIndex: row.vei_index,
+      veiIndex: matchRating(row), // 3–10 match rating (raw VEI stays in vei_index)
       volumeScore: row.volume_score,
       efficiencyScore: row.efficiency_score,
       impactScore: row.impact_score,
@@ -248,7 +247,7 @@ export default async function PlayerProfilePage({
     if (!leaderAvgs[row.player_id]) {
       leaderAvgs[row.player_id] = { veis: [], name: p?.name ?? 'Unknown', posGroup: p?.position_group ?? null }
     }
-    leaderAvgs[row.player_id].veis.push(row.vei_index ?? 0)
+    leaderAvgs[row.player_id].veis.push(matchRating(row))
   }
 
   const leaderboard = Object.entries(leaderAvgs)
@@ -267,7 +266,7 @@ export default async function PlayerProfilePage({
   // ── Squad averages (for squad avg row in match table) ─────────────────────
   const squadAvg = (() => {
     const rows = orgVeiData ?? []
-    const veis = rows.map(r => r.vei_index).filter((v): v is number => v !== null)
+    const veis = rows.map(r => matchRating(r))
     const vols = rows.map(r => r.volume_score).filter((v): v is number => v !== null)
     const effs = rows.map(r => r.efficiency_score).filter((v): v is number => v !== null)
     const imps = rows.map(r => r.impact_score).filter((v): v is number => v !== null)
@@ -291,7 +290,7 @@ export default async function PlayerProfilePage({
     }
   }
   if (peakVei !== null && orgVeiData && orgVeiData.length > 0) {
-    const orgPeak = Math.max(...(orgVeiData.map(r => r.vei_index ?? 0)))
+    const orgPeak = Math.max(...(orgVeiData.map(r => matchRating(r))))
     if (peakVei >= orgPeak * 0.98) badges.push('MOTM')
   }
 
@@ -393,10 +392,7 @@ export default async function PlayerProfilePage({
                     background: color,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: '22px', fontWeight: 700, color: '#FFFFFF',
-                    outline: avgVei === null ? 'none'
-                      : avgVei >= 6 ? '4px solid #16A34A'
-                      : avgVei >= 3 ? '4px solid #D97706'
-                      : '4px solid #DC2626',
+                    outline: avgVei === null ? 'none' : `4px solid ${ratingColor(avgVei)}`,
                     outlineOffset: '3px',
                   }}>
                     {initials(player.name)}
@@ -433,7 +429,7 @@ export default async function PlayerProfilePage({
                     {avgVei === null
                       ? 'Avg VEI'
                       : squadAvg.vei === null
-                        ? (avgVei >= 8 ? 'EXTRAVAGANT' : avgVei >= 6 ? 'ABOVE AVG' : avgVei >= 4 ? 'EXPECTED' : 'WELL BELOW')
+                        ? (avgVei >= 8 ? 'EXTRAVAGANT' : avgVei >= 7 ? 'ABOVE AVG' : avgVei >= 5.5 ? 'EXPECTED' : 'WELL BELOW')
                         : avgVei > squadAvg.vei
                           ? `Above squad avg (${squadAvg.vei.toFixed(1)})`
                           : avgVei < squadAvg.vei

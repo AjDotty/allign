@@ -1,5 +1,6 @@
 'use client'
 
+import { ratingColor } from '@/lib/vei/rating'
 import { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -49,6 +50,7 @@ type ContextFlags = {
 type VeiResult = {
   playerName: string
   veiIndex: number
+  rating: number
   isValid: boolean
   positionGroup: string
 }
@@ -935,7 +937,7 @@ export default function GradePage() {
                   </div>
                   <span style={{ flex: 1, fontSize: '14px', fontWeight: 500, color: '#111111' }}>{r.playerName}</span>
                   <span style={{ background: '#111111', color: '#FFFFFF', borderRadius: '9999px', padding: '2px 10px', fontSize: '11px', fontWeight: 600 }}>{r.positionGroup}</span>
-                  <span style={{ fontSize: '18px', fontWeight: 700, color: '#111111', minWidth: '40px', textAlign: 'right' }}>{r.veiIndex.toFixed(1)}</span>
+                  <span style={{ fontSize: '18px', fontWeight: 700, color: ratingColor(r.rating), minWidth: '40px', textAlign: 'right' }}>{r.rating.toFixed(1)}</span>
                   <span style={{ fontSize: '13px', fontWeight: 600, color: r.isValid ? '#16A34A' : '#DC2626', minWidth: '72px', textAlign: 'right' }}>{r.isValid ? '✓ Valid' : '✗ Invalid'}</span>
                 </div>
               ))}
