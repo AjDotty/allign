@@ -4,6 +4,9 @@ import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { matchLabel } from '@/lib/tagger/types'
 import BalaDashboard, { type BalaEvent, type BalaMatch, type BalaProfile, type ReelRequest } from './BalaDashboard'
 
+/** How long a clip can be watched before the page needs reloading. */
+const CLIP_LINK_SECONDS = 4 * 60 * 60
+
 // The player page for the Bala FC workspace. It is written for the players themselves; every
 // other workspace keeps the coach / player / young player views in ../../page.tsx.
 
@@ -23,7 +26,7 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     .maybeSingle()
   if (!player) redirect('/performance/players')
 
-  const [veiRes, eventsRes, profilesRes, lineupRes, requestsRes] = await Promise.all([
+  const [veiRes, eventsRes, profilesRes, lineupRes, requestsRes, clipsRes] = await Promise.all([
     supabase.from('player_match_vei')
       .select(`match_id, volume_score, efficiency_score, impact_score, is_valid, ${RATING_COLUMNS}, matches(id, date, opponent, home_team, away_team, second_half_start)`)
       .eq('player_id', playerId).eq('organisation_id', organisationId),
@@ -39,10 +42,28 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     supabase.from('highlight_requests')
       .select('id, match_id, formats, status, reel_url, created_at')
       .eq('player_id', playerId).order('created_at', { ascending: false }),
+    // Separate query for the same reason: without the private_clips migration only this one fails.
+    supabase.from('match_events')
+      .select('id, clip_path')
+      .eq('player_id', playerId).eq('organisation_id', organisationId)
+      .not('clip_path', 'is', null).eq('clip_hidden', false),
   ])
 
   const failed = veiRes.error ?? eventsRes.error
   if (failed) throw new Error(`Couldn't load this player's matches: ${failed.message}`)
+
+  // Private clips: temporary links, made here so hidden clips never reach the browser.
+  const clipRows = clipsRes.data ?? []
+  const clipUrls = new Map<string, string>()
+  if (clipRows.length) {
+    const { data: signed } = await supabase.storage.from('player-clips')
+      .createSignedUrls(clipRows.map(c => c.clip_path as string), CLIP_LINK_SECONDS)
+    const urlByPath = new Map((signed ?? []).filter(s => !s.error && s.signedUrl).map(s => [s.path, s.signedUrl]))
+    for (const c of clipRows) {
+      const url = urlByPath.get(c.clip_path as string)
+      if (url) clipUrls.set(c.id as string, url)
+    }
+  }
 
   const teamByMatch = new Map((lineupRes.data ?? []).map(l => [l.match_id as string, l.team as string | null]))
 
@@ -76,7 +97,7 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     isBigChance: e.is_big_chance ?? null,
     isHvDef: e.is_hv_def ?? null,
     timestampSeconds: numOrNull(e.timestamp_seconds),
-    clipUrl: e.clip_url ?? null,
+    clipUrl: clipUrls.get(e.id) ?? e.clip_url ?? null,
   }))
 
   const keys = ['finisher', 'creator', 'progressor', 'disruptor', 'security'] as const

@@ -9,6 +9,7 @@ import CodePanel from './CodePanel'
 import HelpTour, { useTourAutoOpen } from './HelpTour'
 import { LineupButton } from '@/components/LineupEditor'
 import EventEditor from './EventEditor'
+import ClipMaker, { ClipVisibility } from './ClipMaker'
 import FilterBar from './FilterBar'
 import Charts from './Charts'
 import { DEFAULT_DIMS, type PitchDims } from './Pitch'
@@ -78,6 +79,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
   const [lineup, setLineup] = useState<{ matchId: string; players: SquadPlayer[] } | null>(null)
   const [veiResult, setVeiResult] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [sendingVei, setSendingVei] = useState(false)
+  const [clipsOpen, setClipsOpen] = useState(false)
   const [handover, setHandover] = useState<{ busy: boolean; message: string | null; tone: 'ok' | 'error' }>({ busy: false, message: null, tone: 'ok' })
   const [status, setStatus] = useState<SyncStatus>({ state: 'saved', pending: 0 })
   const [matchSaveError, setMatchSaveError] = useState<string | null>(null)
@@ -617,6 +619,11 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               {sendingVei ? 'Sending…' : 'Send to VEI'}
             </button>
             )}
+            {features.clips && (
+              <button type="button" onClick={() => setClipsOpen(true)} disabled={clipsOpen || sendingVei || loadingEvents} title="Cut a clip of every graded action for the players’ page" style={ghostBtn}>
+                Create clips
+              </button>
+            )}
           </>
         )}
         {match && !isTagger && organisationId && (
@@ -652,6 +659,14 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
           {veiResult.text}{' '}
           {veiResult.tone === 'ok' && match && <Link href={`/performance/matches/${match.id}/grade`} style={{ color: 'inherit' }}>Review and compute VEI →</Link>}
         </Banner>
+      )}
+      {match && features.clips && clipsOpen && organisationId && !loadingEvents && (
+        <ClipMaker
+          key={match.id} refresh={veiResult}
+          matchId={match.id} organisationId={organisationId} events={events}
+          halves={halves} secondHalfStart={secondHalfStart} files={files}
+          onClose={() => setClipsOpen(false)}
+        />
       )}
       {match && !features.playerId && <Banner tone="warn">Player picks are shown but not saved to the database until the tagger part-2 migration is applied (supabase/migrations/20261130010000_tagger_templates_vei_link.sql).</Banner>}
       {status.state === 'error' && status.message && <Banner tone="error">Autosave error: {status.message}. Changes are kept on this device and retried.</Banner>}
@@ -808,6 +823,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
                   ))}
                   {!events.length && !loadingEvents && <div style={{ padding: 16, fontSize: '13px', color: '#9CA3AF' }}>No events yet. Open the video and press a code key.</div>}
                 </div>
+                {selected && features.clips && <ClipVisibility key={`clip-${selected.id}`} eventId={selected.id} />}
                 {selected ? (
                   <EventEditor
                     key={selected.id}

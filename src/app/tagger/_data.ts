@@ -24,7 +24,7 @@ export async function loadTaggerData() {
     return { matches: [] as TaggerMatch[], venues: fallbackVenues(), orgName: null, organisationId: null, roster: [] as SquadPlayer[], template: null, features: NO_FEATURES, setupError: 'Your account isn’t linked to an organisation.', role: null as string | null }
   }
 
-  const { data: org } = await supabase.from('organisations').select('name').eq('id', organisationId).single()
+  const { data: org } = await supabase.from('organisations').select('name, slug').eq('id', organisationId).single()
 
   let matches: TaggerMatch[] = []
   const full = await supabase.from('matches').select(TAGGER_COLS).eq('organisation_id', organisationId).order('date', { ascending: false })
@@ -64,19 +64,24 @@ export async function loadTaggerData() {
     .order('updated_at', { ascending: false }).limit(1)
   const playerIdProbe = await supabase.from('events').select('player_id').limit(1)
   const veiProbe = await supabase.from('match_events').select('tagger_event_id').limit(1)
+  // Player clips: Bala FC only for now, and not for taggers. Needs the private_clips migration.
+  const clipProbe = org?.slug === 'bala-fc' && role !== null && role !== 'tagger'
+    ? await supabase.from('match_events').select('clip_path').limit(1)
+    : null
   const features: TaggerFeatures = {
     templates: !tpl.error,
     playerId: !playerIdProbe.error,
     veiLink: !veiProbe.error,
+    clips: !!clipProbe && !clipProbe.error,
   }
   const template = (tpl.data?.[0]?.template as Template | undefined) ?? null
 
   return { matches, venues, orgName: (org?.name as string) ?? null, organisationId, roster, template, features, setupError, role }
 }
 
-/** Parts of the tagger that need the 20261130010000 migration. */
-export type TaggerFeatures = { templates: boolean; playerId: boolean; veiLink: boolean }
-const NO_FEATURES: TaggerFeatures = { templates: false, playerId: false, veiLink: false }
+/** Parts of the tagger that need the 20261130010000 migration (clips: 20261227010000, Bala FC staff). */
+export type TaggerFeatures = { templates: boolean; playerId: boolean; veiLink: boolean; clips: boolean }
+const NO_FEATURES: TaggerFeatures = { templates: false, playerId: false, veiLink: false, clips: false }
 
 function fallbackVenues(): Venue[] {
   return Object.entries(venuesJson)

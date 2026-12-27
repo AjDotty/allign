@@ -18,6 +18,8 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
   const [type, setType] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
 
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+
   const types = Object.keys(ACTION_LABELS).filter(t => events.some(e => e.eventType === t))
   const inSpell = window ? events.filter(e => inWindow(e.timestampSeconds, window)) : events
   const shown = type ? inSpell.filter(e => e.eventType === type) : inSpell
@@ -100,7 +102,10 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
         <div className="bala-clip">
           {active?.clipUrl ? (
             <div style={{ border: '1px solid #E5E7EB', borderRadius: 10, overflow: 'hidden' }}>
-              <video key={active.id} src={active.clipUrl} controls playsInline preload="metadata" style={{ width: '100%', aspectRatio: '16/9', background: '#000000', display: 'block' }} />
+              <video key={active.id} src={active.clipUrl} onError={() => setFailedUrl(active.clipUrl)} controls playsInline preload="metadata" style={{ width: '100%', aspectRatio: '16/9', background: '#000000', display: 'block' }} />
+              {failedUrl === active.clipUrl && (
+                <div role="alert" style={{ fontSize: 13, color: '#92400E', background: '#FFFBEB', padding: '10px 14px' }}>This clip didn’t load. Refresh the page and try again.</div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 600 }}>{labelOf(active)}</div>
