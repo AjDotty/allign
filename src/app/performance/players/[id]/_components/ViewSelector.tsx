@@ -16,8 +16,8 @@ export default function ViewSelector({
   const pathname = usePathname()
 
   function setView(v: ViewType) {
-    if (v === 'coach') router.push(pathname)
-    else router.push(`${pathname}?view=${v}`)
+    // Always explicit: in the Bala FC workspace the plain URL is the players' own page.
+    router.push(`${pathname}?view=${v}`)
   }
 
   const pills: { id: ViewType; label: string }[] = [

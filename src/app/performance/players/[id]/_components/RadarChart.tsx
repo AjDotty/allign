@@ -4,6 +4,7 @@ import {
   RadarChart,
   PolarGrid,
   PolarAngleAxis,
+  PolarRadiusAxis,
   Radar,
   ResponsiveContainer,
 } from 'recharts'
@@ -54,11 +55,14 @@ export default function PlayerRadarChart({
   size = 300,
   selectedDimension = null,
   onDimensionClick,
+  fixedScale = false,
 }: {
   data: RadarDimension[]
   size?: number
   selectedDimension?: string | null
   onDimensionClick?: (dim: string) => void
+  /** Outer edge = 100 (otherwise it's the highest value shown) */
+  fixedScale?: boolean
 }) {
   return (
     <ResponsiveContainer width="100%" height={size}>
@@ -73,6 +77,7 @@ export default function PlayerRadarChart({
             />
           }
         />
+        {fixedScale && <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />}
         {/* Org average — dashed grey fill */}
         <Radar
           name="Avg"

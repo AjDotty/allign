@@ -10,6 +10,7 @@ import PlayerTabs, {
 } from './_components/PlayerTabs'
 import { type ComparePlayer } from './_components/CompareModal'
 import { type Clip } from './_components/ClipsTab'
+import BalaPlayerPage from './_components/bala/BalaPlayerPage'
 import ViewSelector, { type ViewType } from './_components/ViewSelector'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -76,9 +77,14 @@ export default async function PlayerProfilePage({
   // Fetch org name
   const { data: org } = await supabase
     .from('organisations')
-    .select('name')
+    .select('name, slug')
     .eq('id', organisationId)
     .single()
+
+  // Bala FC's page is for the players themselves. The staff views stay reachable with ?view=coach.
+  if (org?.slug === 'bala-fc' && !view) {
+    return <BalaPlayerPage playerId={playerId} organisationId={organisationId} orgName={org.name} />
+  }
 
   // Fetch player
   const { data: player } = await supabase
