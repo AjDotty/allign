@@ -1,0 +1,138 @@
+/* Bala player page. Written phone-first: players mostly open it on their phones. */
+.bala {
+  --pad: 16px;
+  background: #ffffff; color: #111111; min-height: 100vh; font-family: Inter, sans-serif;
+  padding: 0 0 calc(32px + env(safe-area-inset-bottom));
+}
+.bala button, .bala a, .bala select { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.bala button { touch-action: manipulation; }
+.bala :is(button, a, select, textarea, summary):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.bala h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
+.bala-inner { max-width: 1120px; margin: 0 auto; }
+.bala-section { padding: 28px var(--pad) 0; scroll-margin-top: calc(var(--topbar, 0px) + 48px); }
+.bala-sub { font-size: 14px; color: #6b7280; margin: 4px 0 0; line-height: 1.5; }
+
+/* Buttons */
+.bala-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px;
+  border: 1px solid #111111; border-radius: 8px; background: #111111; color: #ffffff;
+  font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; transition: transform 0.1s;
+}
+.bala-btn:active { transform: scale(0.98); }
+.bala-btn:disabled { opacity: 0.4; cursor: default; }
+.bala-btn.light { background: #ffffff; color: #111111; border-color: #d1d5db; }
+.bala-round {
+  width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 1px solid #e5e7eb; border-radius: 50%; background: #ffffff; color: #111111; cursor: pointer;
+}
+.bala-round:disabled { opacity: 0.35; cursor: default; }
+.bala-seg { display: flex; padding: 3px; border-radius: 10px; background: #f3f4f6; }
+.bala-seg button { flex: 1; min-height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: none; color: #4b5563; font-size: 14px; font-weight: 600; cursor: pointer; }
+.bala-seg button[aria-pressed='true'] { background: #ffffff; color: #111111; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+
+/* Hero */
+.bala-hero { background: #111111; color: #ffffff; padding: 24px 0 20px; }
+.bala-hero-top { padding: 0 var(--pad); display: flex; flex-direction: column; gap: 24px; }
+.bala-hero h1 { font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 0; overflow-wrap: anywhere; }
+.bala-facts { display: flex; gap: 28px; margin: 0; }
+.bala-facts dt { font-size: 12px; color: #9ca3af; }
+.bala-facts dd { font-size: 20px; font-weight: 700; margin: 2px 0 0; }
+.bala-rating { display: flex; align-items: center; gap: 16px; }
+.bala-rating strong { font-size: 76px; line-height: 0.9; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.bala-matches { display: flex; gap: 8px; overflow-x: auto; margin-top: 24px; padding: 2px var(--pad); scroll-snap-type: x proximity; scroll-padding: var(--pad); scrollbar-width: none; }
+.bala-matches::-webkit-scrollbar { display: none; }
+.bala-matches button {
+  flex: 0 0 auto; max-width: 240px; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; scroll-snap-align: start; text-align: left;
+  border: 1px solid #3f3f46; border-radius: 10px; background: none; color: #ffffff; cursor: pointer;
+}
+.bala-matches button[aria-pressed='true'] { background: #ffffff; color: #111111; border-color: #ffffff; }
+.bala-matches b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.bala-matches span span { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bala-matches span small { font-size: 12px; opacity: 0.7; }
+
+/* Jump links */
+.bala-nav { position: sticky; top: var(--topbar, 0px); z-index: 5; display: flex; background: #ffffff; border-bottom: 1px solid #e5e7eb; padding: 0 calc(var(--pad) - 8px); }
+.bala-nav a { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: #6b7280; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.bala-nav a[aria-current] { color: #111111; border-color: #111111; }
+
+/* Highlight reel */
+.bala-reel { border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; margin-top: 14px; }
+.bala-reel video { display: block; width: 100%; max-height: 62vh; background: #000000; }
+.bala-reel-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Scores */
+.bala-scores { margin: 10px 0 0; }
+.bala-scores details { border-bottom: 1px solid #e5e7eb; }
+.bala-scores summary { list-style: none; cursor: pointer; padding: 16px 0; }
+.bala-scores summary::-webkit-details-marker { display: none; }
+.bala-scores .chev { transition: transform 0.15s; color: #9ca3af; flex-shrink: 0; }
+.bala-scores details[open] .chev { transform: rotate(180deg); }
+.bala-track { height: 8px; border-radius: 4px; background: #f3f4f6; margin-top: 12px; overflow: hidden; }
+.bala-track > div { height: 100%; border-radius: 4px; background: #111111; }
+.bala-explain { font-size: 14px; color: #374151; line-height: 1.6; padding-bottom: 18px; }
+.bala-explain ul { margin: 8px 0 0; padding-left: 18px; list-style: disc; }
+
+/* Style */
+.bala-traits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.bala-traits button { min-width: 0; min-height: 60px; padding: 8px 0; border: 1px solid #e5e7eb; border-radius: 10px; background: #ffffff; color: #111111; cursor: pointer; }
+.bala-traits button[aria-pressed='true'] { background: #111111; color: #ffffff; border-color: #111111; }
+.bala-traits b { display: block; font-size: 18px; }
+.bala-traits span { font-size: 11px; }
+
+/* Timeline */
+.bala-chart { position: relative; margin-top: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.bala-lanes[data-lane='volume'] .lane:not(.volume), .bala-lanes[data-lane='efficiency'] .lane:not(.efficiency), .bala-lanes[data-lane='impact'] .lane:not(.impact) { display: none; }
+.bala-readout { margin-top: 14px; border-radius: 10px; background: #f9fafb; padding: 14px; min-height: 124px; }
+.bala-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bala-chips button { min-height: 40px; padding: 0 14px; border-radius: 9999px; border: 1px solid #e5e7eb; background: #ffffff; color: #111111; font-size: 14px; font-weight: 500; cursor: pointer; }
+
+/* Actions */
+.bala-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.bala-tiles button { min-height: 88px; padding: 12px; text-align: left; border: 1px solid #e5e7eb; border-radius: 10px; background: #ffffff; color: #111111; cursor: pointer; display: flex; flex-direction: column; min-width: 0; }
+.bala-tiles button[aria-pressed='true'] { background: #111111; color: #ffffff; border-color: #111111; }
+.bala-tiles b { font-size: 24px; line-height: 1; }
+.bala-tiles span { font-size: 13px; font-weight: 600; margin-top: 6px; }
+.bala-tiles small { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.bala-tiles button[aria-pressed='true'] small { color: #d1d5db; }
+@media (max-width: 639px) {
+  /* "All" gets its own slim row, so the others sit in even rows of three */
+  .bala-tiles button:first-child { grid-column: 1 / -1; min-height: 52px; flex-direction: row; align-items: center; gap: 10px; }
+  .bala-tiles button:first-child span { margin-top: 0; }
+}
+.bala-events { margin-top: 18px; }
+.bala-row { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border: none; border-bottom: 1px solid #f3f4f6; background: none; color: #111111; text-align: left; }
+button.bala-row { cursor: pointer; }
+.bala-row[aria-pressed='true'] { background: #f9fafb; box-shadow: -8px 0 0 #f9fafb, 8px 0 0 #f9fafb; }
+.bala-clip { position: sticky; top: calc(var(--topbar, 0px) + 57px); z-index: 2; background: #ffffff; box-shadow: 0 0 0 8px #ffffff; border-radius: 10px; margin-bottom: 14px; }
+@media (max-height: 560px) { .bala-clip { position: static; } }
+
+/* Pop-up: slides up from the bottom on phones */
+.bala-dialog { margin: auto 0 0; padding: 0; border: none; width: 100%; max-width: none; max-height: 92dvh; border-radius: 16px 16px 0 0; color: #111111; background: #ffffff; overflow: hidden; }
+.bala-dialog[open] { display: flex; flex-direction: column; animation: bala-up 0.22s ease-out; }
+.bala-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.bala-dialog-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--pad) 20px; }
+.bala-dialog-foot { border-top: 1px solid #e5e7eb; padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom)); }
+.bala-dialog textarea { font-size: 16px; } /* smaller makes iPhones zoom in */
+.bala-pick { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 10px; background: #ffffff; color: #111111; font-size: 14px; font-weight: 600; cursor: pointer; }
+.bala-pick[aria-pressed='true'] { border-color: #111111; background: #111111; color: #ffffff; }
+@keyframes bala-up { from { transform: translateY(24px); opacity: 0; } }
+
+@media (min-width: 640px) {
+  .bala { --pad: 32px; }
+  .bala-tiles { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); }
+  .bala-dialog { margin: auto; width: min(540px, calc(100vw - 32px)); border-radius: 10px; }
+  .bala-reel-ready { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }
+}
+@media (min-width: 1024px) {
+  .bala-hero { padding: 36px 0 28px; }
+  .bala-hero-top { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  .bala-hero h1 { font-size: 40px; }
+  .bala-section { padding-top: 40px; }
+  .bala-split { display: grid; grid-template-columns: 1fr 1fr; }
+  /* room to show every row of the timeline at once */
+  .bala-lane-pick { display: none; }
+  .bala-lanes[data-lane] .lane { display: block !important; }
+  .bala-events.has-clips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+  .bala-events.has-clips .bala-clip { order: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .bala *, .bala-dialog[open] { animation: none !important; transition: none !important; } }

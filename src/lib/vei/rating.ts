@@ -87,6 +87,19 @@ export function averageRating(rows: RatingInput[]): number | null {
   return Math.round((sum / rows.length) * 10) / 10
 }
 
+/** Average of ratings already worked out, one decimal; null when there are none. */
+export const averageOf = (ratings: number[]): number | null =>
+  ratings.length ? Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10 : null
+
+/** The rating in a word, for players. Same bands as ratingColor. */
+export function ratingWord(v: number): string {
+  if (v >= 8.5) return 'Outstanding'
+  if (v >= 7.5) return 'Strong'
+  if (v >= 6.5) return 'Good'
+  if (v >= 6.0) return 'Steady'
+  return 'Room to grow'
+}
+
 /** "7.4"; "–" when there's no rating. */
 export const formatRating = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1))
 
