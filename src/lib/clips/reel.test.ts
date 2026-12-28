@@ -12,20 +12,25 @@ test('overlapping actions never repeat footage, whatever order they arrive in', 
   assert.equal(reelSeconds(p), 19)
 })
 
-test('an action with almost no new footage is left out', () => {
-  assert.deepEqual(layOut([clip('a', 0), clip('b', 1)]), [{ from: 0, to: 8 }])
+test('an action with almost no new footage just makes the one before a little longer', () => {
+  assert.deepEqual(layOut([clip('a', 0), clip('b', 1)]), [{ from: 0, to: 9 }])
+  assert.deepEqual(layOut([clip('a', 0), clip('b', 1, { clipEnd: 5 })]), [{ from: 0, to: 8 }])
 })
 
 test('only what the player asked for goes in', () => {
   const clips = [clip('pass', 0), clip('poor', 50, { grade: -1 }), clip('carry', 100, { eventType: 'carry' }), clip('goal', 200, { eventType: 'shot', isGoal: true })]
-  assert.deepEqual(planReel(clips, { actions: ['pass'], quality: 'best', keyMoments: true }).map(p => p.from), [0, 200])
+  assert.deepEqual(planReel(clips, { actions: ['pass'], quality: 'best', keyMoments: true }).map(p => p.from), [0, 199])
   assert.deepEqual(planReel(clips, { actions: ['pass'], quality: 'best', keyMoments: false }).map(p => p.from), [0])
   assert.deepEqual(planReel(clips, { actions: ['dribble'], quality: 'all', keyMoments: false }), [])
 })
 
 test('too much to fit: goals and better actions win, shown in match order', () => {
-  const p = planReel([clip('low', 0, { grade: 0 }), clip('good', 50), clip('goal', 100, { eventType: 'shot', isGoal: true, grade: 0 })], all, 16)
-  assert.deepEqual(p.map(x => x.from), [50, 100])
+  const p = planReel([clip('low', 0, { grade: 0 }), clip('good', 50), clip('goal', 100, { eventType: 'shot', isGoal: true, grade: 0 })], all, 22)
+  assert.deepEqual(p.map(x => x.from), [49, 99])
+})
+
+test('each action starts 1 second earlier and finishes 2 seconds later, never before the video starts', () => {
+  assert.deepEqual(planReel([clip('a', 0.5), clip('b', 100)], all), [{ from: 0, to: 10.5 }, { from: 99, to: 110 }])
 })
 
 test('even the longest reel fits under the 50 MB upload limit', () => {

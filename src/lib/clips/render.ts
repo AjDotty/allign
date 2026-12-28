@@ -4,6 +4,7 @@
 
 import type { Input, InputVideoTrack } from 'mediabunny'
 import { ClipError } from './cut'
+import logoFile from './allign-logo.png'
 import { centreCrop, reelBitrate, reelSeconds, type ReelPiece } from './reel'
 
 export type ReelFormat = '16:9' | '9:16'
@@ -18,6 +19,10 @@ const SIZES: Record<ReelFormat, { width: number; height: number }> = {
  * A full-height crop would keep only the middle third of the pitch view and often lose the player.
  */
 const VERTICAL_PICTURE = 1350
+/** Where Veo prints its logo, as fractions of the picture. Vertical videos crop it out already. */
+const VEO_MARK = { left: 0.878, top: 0.88, right: 0.975, bottom: 0.95 }
+/** Allign's watermark sits on the same spot */
+const MARK_CENTRE = { x: (VEO_MARK.left + VEO_MARK.right) / 2, y: (VEO_MARK.top + VEO_MARK.bottom) / 2 }
 const TITLE_SECONDS = 2.5
 const TITLE_FPS = 25
 const USE_CHROME = 'This browser can’t make videos. Please use an up-to-date Chrome or Edge on a computer.'
@@ -66,6 +71,11 @@ export async function renderReel({ pieces, videoAt, format, title, signal, onPro
   const ctx = canvas.getContext('2d', { alpha: false })
   if (!ctx) throw new ClipError(USE_CHROME)
 
+  const logo = new Image()
+  logo.src = logoFile.src
+  await logo.decode().catch(() => { throw new ClipError('Couldn’t load the Allign logo. Check your connection and try again.') })
+  const patch = document.createElement('canvas')
+
   const target = new mb.BufferTarget()
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
   const source = new mb.CanvasSource(canvas, { codec: 'avc', quality, keyFrameInterval: 2 })
@@ -92,7 +102,8 @@ export async function renderReel({ pieces, videoAt, format, title, signal, onPro
     let used = 0
     for (const piece of pieces) {
       signal.throwIfAborted()
-      const video = videoAt(piece.from)
+      // The middle, because the extra second at the start can reach back into the other half's file.
+      const video = videoAt((piece.from + piece.to) / 2)
       const from = Math.max(0, piece.from - video.offset)
       const end = Math.min(piece.to - video.offset, video.duration)
       if (end - from < 0.2) continue // after the end of the video
@@ -106,11 +117,16 @@ export async function renderReel({ pieces, videoAt, format, title, signal, onPro
           if (format === '9:16') {
             const c = centreCrop(frame.displayWidth, frame.displayHeight, width, VERTICAL_PICTURE)
             frame.draw(ctx, c.x, c.y, c.width, c.height, 0, top, width, VERTICAL_PICTURE)
+            drawWatermark(ctx, logo, width - 120, top + VERTICAL_PICTURE - 120)
           } else {
             const scale = Math.min(width / frame.displayWidth, height / frame.displayHeight)
             const w = frame.displayWidth * scale
             const h = frame.displayHeight * scale
-            frame.draw(ctx, (width - w) / 2, (height - h) / 2, w, h)
+            const left = (width - w) / 2
+            const topEdge = (height - h) / 2
+            frame.draw(ctx, left, topEdge, w, h)
+            coverVeoMark(ctx, patch, left, topEdge, w, h)
+            drawWatermark(ctx, logo, left + w * MARK_CENTRE.x, topEdge + h * MARK_CENTRE.y)
           }
           await source.add(clock + at, until - at)
           onProgress(Math.min(1, (clock + at) / total))
@@ -131,6 +147,61 @@ export async function renderReel({ pieces, videoAt, format, title, signal, onPro
   }
   if (!target.buffer) throw new Error('The video came out empty')
   return new Blob([target.buffer], { type: 'video/mp4' })
+}
+
+/**
+ * Fills Veo's logo with the pitch around it: the picture just above and just below, mirrored so
+ * the edges line up, fading from one to the other.
+ */
+function coverVeoMark(ctx: CanvasRenderingContext2D, patch: HTMLCanvasElement, left: number, top: number, width: number, height: number) {
+  const x = Math.round(left + width * VEO_MARK.left)
+  const y = Math.round(top + height * VEO_MARK.top)
+  const w = Math.round(width * (VEO_MARK.right - VEO_MARK.left))
+  const h = Math.round(height * (VEO_MARK.bottom - VEO_MARK.top))
+  const below = Math.floor(top + height) - (y + h) // a little shorter than the logo, so it's stretched
+  if (patch.width !== w) patch.width = w
+  if (patch.height !== h) patch.height = h
+  const p = patch.getContext('2d')
+  if (!p || below < 1) return
+
+  const fade = (x1: number, y1: number, stops: [number, number][], mode: GlobalCompositeOperation) => {
+    const g = p.createLinearGradient(0, 0, x1, y1)
+    for (const [at, alpha] of stops) g.addColorStop(at, `rgba(0,0,0,${alpha})`)
+    p.globalCompositeOperation = mode
+    p.fillStyle = g
+    p.fillRect(0, 0, w, h)
+  }
+  const mirrored = (sourceY: number, sourceHeight: number) => {
+    p.setTransform(1, 0, 0, -1, 0, h)
+    p.drawImage(ctx.canvas, x, sourceY, w, sourceHeight, 0, 0, w, h)
+    p.setTransform(1, 0, 0, 1, 0, 0)
+  }
+  p.globalCompositeOperation = 'source-over'
+  p.clearRect(0, 0, w, h)
+  mirrored(y - h, h)
+  fade(0, h, [[0, 1], [1, 0]], 'destination-in')
+  p.globalCompositeOperation = 'destination-over'
+  mirrored(y + h, below)
+  fade(w, 0, [[0, 0], [0.08, 1], [0.92, 1], [1, 0]], 'destination-in') // soft left and right edges
+  ctx.drawImage(patch, x, y)
+}
+
+/** The Allign logo with its name underneath, centred on a point */
+function drawWatermark(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, x: number, y: number) {
+  const h = 118
+  const w = (h * logo.naturalWidth) / logo.naturalHeight
+  ctx.save()
+  ctx.globalAlpha = 0.95
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(logo, x - w / 2, y - 84, w, h)
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'
+  ctx.shadowBlur = 8
+  ctx.font = '700 38px Inter, Arial, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillText('Allign', x, y + 62)
+  ctx.restore()
 }
 
 function line(ctx: CanvasRenderingContext2D, text: string, width: number, y: number, size: number, weight: number, color: string) {

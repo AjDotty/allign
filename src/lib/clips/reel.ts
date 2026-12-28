@@ -5,7 +5,10 @@ import { reelEvents, type ReelFilters } from '../vei/highlights.ts'
 
 /** Longest reel, in seconds */
 export const MAX_REEL_SECONDS = 120
-/** Leftovers shorter than this (after overlap is removed) aren't worth a cut. */
+/** Extra footage around each action, so it doesn't start or stop too abruptly */
+const LEAD_IN_SECONDS = 1
+const LEAD_OUT_SECONDS = 2
+/** Leftovers shorter than this (after overlap is removed) just carry on from the action before. */
 const MIN_PIECE_SECONDS = 1.5
 /** Supabase's free plan refuses files over 50 MB; this leaves room for the encoder overshooting. */
 const MAX_REEL_BYTES = 42_000_000
@@ -37,7 +40,11 @@ export function layOut(clips: ReelClip[]): ReelPiece[] {
   let covered = -Infinity
   for (const c of [...clips].sort((a, b) => a.clipStart - b.clipStart || a.clipEnd - b.clipEnd)) {
     const from = Math.max(c.clipStart, covered)
-    if (c.clipEnd - from < MIN_PIECE_SECONDS) continue
+    if (c.clipEnd - from < MIN_PIECE_SECONDS) {
+      const last = pieces.at(-1)
+      if (last && from === covered && c.clipEnd > covered) covered = last.to = c.clipEnd
+      continue
+    }
     pieces.push({ from, to: c.clipEnd })
     covered = c.clipEnd
   }
@@ -50,8 +57,9 @@ const importance = (c: ReelClip) => (c.isGoal ? 100 : 0) + (c.isBigChance ? 10 :
 
 /** What a request asked for, in match order. When there's too much, the best actions that fit. */
 export function planReel(clips: ReelClip[], filters: ReelFilters, max = MAX_REEL_SECONDS): ReelPiece[] {
+  const padded = clips.map(c => ({ ...c, clipStart: Math.max(0, c.clipStart - LEAD_IN_SECONDS), clipEnd: c.clipEnd + LEAD_OUT_SECONDS }))
   let kept: ReelClip[] = []
-  for (const c of reelEvents(clips, filters).sort((a, b) => importance(b) - importance(a) || a.clipStart - b.clipStart)) {
+  for (const c of reelEvents(padded, filters).sort((a, b) => importance(b) - importance(a) || a.clipStart - b.clipStart)) {
     const next = [...kept, c]
     if (reelSeconds(layOut(next)) <= max) kept = next
   }
