@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { REEL_ACTIONS, REEL_FORMATS, REEL_QUALITY, type ReelFilters } from '@/lib/vei/highlights'
 import { blackButton, mutedLabel, pill } from './shared'
 
-// The pop-up and its filters, shared by "make my reel" and "ask the team to make it".
+// The highlight request pop-up and its filters.
 
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id])
 
@@ -15,10 +15,8 @@ export const CloseButton = ({ children }: { children: React.ReactNode }) => (
 
 export const actionsIn = (events: { eventType: string }[]) => REEL_ACTIONS.filter(a => events.some(e => e.eventType === a.id))
 
-export function ReelDialog({ title, subtitle, locked = false, onClose, children }: {
+export function ReelDialog({ title, subtitle, onClose, children }: {
   title: string; subtitle: string
-  /** while a video is being made, a stray tap outside shouldn't throw it away */
-  locked?: boolean
   onClose: () => void; children: React.ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -28,8 +26,7 @@ export function ReelDialog({ title, subtitle, locked = false, onClose, children 
   return (
     <dialog
       ref={dialog} aria-labelledby="reel-title" onClose={onClose}
-      onCancel={e => { if (locked) e.preventDefault() }}
-      onClick={e => { if (!locked && e.target === dialog.current) close() }}
+      onClick={e => { if (e.target === dialog.current) close() }}
       style={{ margin: 'auto', padding: 0, border: 'none', borderRadius: 10, width: 'min(560px, calc(100vw - 24px))', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', color: '#111111', background: '#FFFFFF' }}
     >
       <div style={{ padding: 24 }}>
@@ -38,7 +35,7 @@ export function ReelDialog({ title, subtitle, locked = false, onClose, children 
             <h2 id="reel-title" style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{title}</h2>
             <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>{subtitle}</div>
           </div>
-          {!locked && <button type="button" aria-label="Close" onClick={close} style={{ border: 'none', background: 'none', fontSize: 18, color: '#6B7280', cursor: 'pointer', alignSelf: 'flex-start' }}>✕</button>}
+          <button type="button" aria-label="Close" onClick={close} style={{ border: 'none', background: 'none', fontSize: 18, color: '#6B7280', cursor: 'pointer', alignSelf: 'flex-start' }}>✕</button>
         </div>
         {children}
       </div>

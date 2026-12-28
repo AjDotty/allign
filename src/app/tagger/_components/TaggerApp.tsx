@@ -42,6 +42,10 @@ type Tab = 'tag' | 'review' | 'charts'
 
 const FPS_OPTIONS = [25, 30, 50, 60]
 
+// Clips of every action for the whole team: parked for now, players request highlight reels instead
+// (/performance/highlights). Two matches of clips would also overfill the free storage plan.
+const SHOW_CREATE_CLIPS = false
+
 export default function TaggerApp({ matches: initialMatches, venues, orgName, organisationId, roster, clubTemplate, features, initialMatchId, setupError, role, initialTab }: Props) {
   const isTagger = role === 'tagger'
   const [tourOpen, setTourOpen] = useTourAutoOpen(role)
@@ -619,7 +623,7 @@ export default function TaggerApp({ matches: initialMatches, venues, orgName, or
               {sendingVei ? 'Sending…' : 'Send to VEI'}
             </button>
             )}
-            {features.clips && (
+            {SHOW_CREATE_CLIPS && features.clips && (
               <button type="button" onClick={() => setClipsOpen(true)} disabled={clipsOpen || sendingVei || loadingEvents} title="Cut a clip of every graded action for the players’ page" style={ghostBtn}>
                 Create clips
               </button>

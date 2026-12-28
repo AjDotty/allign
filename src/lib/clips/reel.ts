@@ -1,67 +1,70 @@
-// Planning a highlight reel: which clips, in what order, and which part of each to use.
+// Planning a highlight reel: which actions, in what order, and which part of the match video.
 // No browser code here, so node:test can run it directly.
 
 import { reelEvents, type ReelFilters } from '../vei/highlights.ts'
 
-/** Longest reel, in seconds: short enough to share, and for a phone to make. */
+/** Longest reel, in seconds */
 export const MAX_REEL_SECONDS = 120
 /** Leftovers shorter than this (after overlap is removed) aren't worth a cut. */
 const MIN_PIECE_SECONDS = 1.5
+/** Supabase's free plan refuses files over 50 MB; this leaves room for the encoder overshooting. */
+const MAX_REEL_BYTES = 42_000_000
 
-/** An action whose clip can go in a reel. Times are match time, in seconds. */
+/** Private storage bucket shared with the tagger's clips */
+export const REEL_BUCKET = 'player-clips'
+
+/** Where a finished reel is stored. The first folder is what the storage rules check. */
+export const reelPath = (organisationId: string, requestId: string, format: string) =>
+  `${organisationId}/reels/${requestId}/${format.replace(':', 'x')}.mp4`
+
+/** An action that could go in a reel. Times are match time, in seconds. */
 export type ReelClip = {
   id: string
   eventType: string
   grade: number
   isGoal: boolean | null
   isBigChance: boolean | null
-  clipUrl: string
   clipStart: number
   clipEnd: number
 }
 
-export type ReelPiece<T extends ReelClip = ReelClip> = {
-  clip: T
-  /** Part of the clip file to use, in seconds */
-  from: number
-  to: number
-}
+/** A stretch of the match to show, in match time */
+export type ReelPiece = { from: number; to: number }
 
-/**
- * Cut points for clips in the order the player put them. Actions seconds apart share footage, so
- * the later one starts where the earlier one ends; one that would add next to nothing is left out.
- */
-export function layOut<T extends ReelClip>(clips: T[]): ReelPiece<T>[] {
-  const from = new Map<string, number>()
+/** Actions seconds apart share footage, so the later one starts where the earlier one ends. */
+export function layOut(clips: ReelClip[]): ReelPiece[] {
+  const pieces: ReelPiece[] = []
   let covered = -Infinity
   for (const c of [...clips].sort((a, b) => a.clipStart - b.clipStart || a.clipEnd - b.clipEnd)) {
-    const start = Math.max(c.clipStart, covered)
-    if (c.clipEnd - start < MIN_PIECE_SECONDS) continue
-    from.set(c.id, start - c.clipStart)
+    const from = Math.max(c.clipStart, covered)
+    if (c.clipEnd - from < MIN_PIECE_SECONDS) continue
+    pieces.push({ from, to: c.clipEnd })
     covered = c.clipEnd
   }
-  return clips.filter(c => from.has(c.id)).map(c => ({ clip: c, from: from.get(c.id)!, to: c.clipEnd - c.clipStart }))
+  return pieces
 }
 
 export const reelSeconds = (pieces: ReelPiece[]) => pieces.reduce((s, p) => s + p.to - p.from, 0)
 
 const importance = (c: ReelClip) => (c.isGoal ? 100 : 0) + (c.isBigChance ? 10 : 0) + c.grade
 
-/** Clips matching the filters, in match order. When there are too many, the best ones that fit. */
-export function pickClips<T extends ReelClip>(clips: T[], filters: ReelFilters, max = MAX_REEL_SECONDS): { clips: T[]; leftOut: number } {
-  const matching = reelEvents(clips, filters)
-  let kept: T[] = []
-  for (const c of [...matching].sort((a, b) => importance(b) - importance(a) || a.clipStart - b.clipStart)) {
+/** What a request asked for, in match order. When there's too much, the best actions that fit. */
+export function planReel(clips: ReelClip[], filters: ReelFilters, max = MAX_REEL_SECONDS): ReelPiece[] {
+  let kept: ReelClip[] = []
+  for (const c of reelEvents(clips, filters).sort((a, b) => importance(b) - importance(a) || a.clipStart - b.clipStart)) {
     const next = [...kept, c]
     if (reelSeconds(layOut(next)) <= max) kept = next
   }
-  return { clips: kept.sort((a, b) => a.clipStart - b.clipStart), leftOut: matching.length - kept.length }
+  return layOut(kept)
 }
 
-/** The part of a frame that fills the reel's shape. `position`: 0 = far left, 1 = far right. */
-export function cropFor(width: number, height: number, outWidth: number, outHeight: number, position: number) {
+/** Best quality that keeps the file small enough to store */
+export const reelBitrate = (seconds: number) => Math.min(6_000_000, Math.floor((MAX_REEL_BYTES * 8) / seconds))
+
+/** The middle of a frame, cut to the shape of the space it has to fill */
+export function centreCrop(width: number, height: number, outWidth: number, outHeight: number) {
   const scale = Math.min(width / outWidth, height / outHeight)
   const w = outWidth * scale
   const h = outHeight * scale
-  return { x: (width - w) * Math.min(1, Math.max(0, position)), y: (height - h) / 2, width: w, height: h }
+  return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h }
 }

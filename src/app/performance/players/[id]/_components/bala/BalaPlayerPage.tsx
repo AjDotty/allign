@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
+import { REEL_BUCKET, reelPath } from '@/lib/clips/reel'
 import { matchLabel } from '@/lib/tagger/types'
 import BalaDashboard, { type BalaEvent, type BalaMatch, type BalaProfile, type ReelRequest } from './BalaDashboard'
 
@@ -40,11 +41,11 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     supabase.from('match_lineups').select('match_id, team').eq('player_id', playerId),
     // Errors (null data) until the highlight_requests migration has been applied.
     supabase.from('highlight_requests')
-      .select('id, match_id, formats, status, reel_url, created_at')
+      .select('id, match_id, formats, status, created_at')
       .eq('player_id', playerId).order('created_at', { ascending: false }),
     // Separate query for the same reason: without the private_clips migration only this one fails.
     supabase.from('match_events')
-      .select('id, clip_path, clip_start, clip_end')
+      .select('id, clip_path')
       .eq('player_id', playerId).eq('organisation_id', organisationId)
       .not('clip_path', 'is', null).eq('clip_hidden', false),
   ])
@@ -64,8 +65,6 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
       if (url) clipUrls.set(c.id as string, url)
     }
   }
-
-  const clipTimes = new Map(clipRows.map(c => [c.id as string, { start: numOrNull(c.clip_start), end: numOrNull(c.clip_end) }]))
 
   const teamByMatch = new Map((lineupRes.data ?? []).map(l => [l.match_id as string, l.team as string | null]))
 
@@ -100,8 +99,6 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     isHvDef: e.is_hv_def ?? null,
     timestampSeconds: numOrNull(e.timestamp_seconds),
     clipUrl: clipUrls.get(e.id) ?? e.clip_url ?? null,
-    clipStart: clipUrls.has(e.id) ? clipTimes.get(e.id)?.start ?? null : null,
-    clipEnd: clipUrls.has(e.id) ? clipTimes.get(e.id)?.end ?? null : null,
   }))
 
   const keys = ['finisher', 'creator', 'progressor', 'disruptor', 'security'] as const
@@ -112,9 +109,15 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
   const samePosition = profiles.filter(p =>
     one(p.players as unknown as { position_group: string | null } | { position_group: string | null }[] | null)?.position_group === player.position_group)
 
-  const requests: ReelRequest[] = (requestsRes.data ?? []).map(r => ({
-    id: r.id, matchId: r.match_id, formats: r.formats, status: r.status, reelUrl: r.reel_url, createdAt: r.created_at,
-  }))
+  const requests: ReelRequest[] = await Promise.all((requestsRes.data ?? []).map(async r => ({
+    id: r.id, matchId: r.match_id, formats: r.formats, createdAt: r.created_at,
+    downloads: r.status !== 'ready' ? [] : (await Promise.all((r.formats as string[]).map(async format => {
+      const name = `${player.name} highlights ${format.replace(':', 'x')}.mp4`.replace(/[^\w .-]+/g, '')
+      const { data } = await supabase.storage.from(REEL_BUCKET)
+        .createSignedUrl(reelPath(organisationId, r.id, format), CLIP_LINK_SECONDS, { download: name })
+      return data ? [{ format, url: data.signedUrl }] : []
+    }))).flat(),
+  })))
 
   return (
     <BalaDashboard

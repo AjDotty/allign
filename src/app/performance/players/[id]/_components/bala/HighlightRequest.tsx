@@ -3,16 +3,14 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { reelEvents, type ReelFilters } from '@/lib/vei/highlights'
+import { REEL_FORMATS, reelEvents, type ReelFilters } from '@/lib/vei/highlights'
 import type { BalaEvent, BalaMatch, ReelRequest } from './BalaDashboard'
 import ReelFields, { CloseButton, ReelDialog, actionsIn } from './ReelFields'
 import { blackButton, fmtDate, mutedLabel } from './shared'
 
-/** Ask the team to make a reel: used when the match has no clips, or the device can't make videos. */
-export default function HighlightRequest({ playerId, match, events, previous, reason, onClose }: {
+/** The player picks what they want; staff make it on the Highlight requests page. */
+export default function HighlightRequest({ playerId, match, events, previous, onClose }: {
   playerId: string; match: BalaMatch; events: BalaEvent[]; previous: ReelRequest[]
-  /** why the player can't make it themselves, if they tried */
-  reason?: string | null
   onClose: () => void
 }) {
   const router = useRouter()
@@ -51,12 +49,11 @@ export default function HighlightRequest({ playerId, match, events, previous, re
       {state === 'sent' ? (
         <div role="status" style={{ padding: '32px 0 8px', textAlign: 'center' }}>
           <div style={{ fontSize: 16, fontWeight: 600 }}>Request sent</div>
-          <p style={{ fontSize: 14, color: '#6B7280', margin: '8px 0 20px' }}>The team has been told what you’d like in your reel.</p>
+          <p style={{ fontSize: 14, color: '#6B7280', margin: '8px 0 20px' }}>The team has been told. When your reel is ready, you can download it from this page.</p>
           <CloseButton>Done</CloseButton>
         </div>
       ) : (
         <>
-          {reason && <p style={{ fontSize: 13, color: '#92400E', background: '#FFFBEB', borderRadius: 8, padding: 12, margin: '16px 0 0', lineHeight: 1.5 }}>{reason}</p>}
           <ReelFields events={events} filters={filters} onFilters={setFilters} formats={formats} onFormats={setFormats} />
 
           <label style={{ display: 'block', marginTop: 20 }}>
@@ -81,9 +78,7 @@ export default function HighlightRequest({ playerId, match, events, previous, re
               {previous.map(r => (
                 <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, marginTop: 8 }}>
                   <span>{fmtDate(r.createdAt.slice(0, 10))} · {r.formats.join(' + ')}</span>
-                  {r.reelUrl?.startsWith('https://')
-                    ? <a href={r.reelUrl} target="_blank" rel="noreferrer" style={{ color: '#111111', fontWeight: 600 }}>Watch reel</a>
-                    : <span style={{ color: '#6B7280' }}>{r.status === 'ready' ? 'Ready' : 'Being made'}</span>}
+                  <span style={{ color: '#6B7280' }}>{r.downloads.length ? 'Ready to download' : 'Being made'}</span>
                 </div>
               ))}
             </div>
@@ -93,3 +88,9 @@ export default function HighlightRequest({ playerId, match, events, previous, re
     </ReelDialog>
   )
 }
+
+export const ReelDownloads = ({ request }: { request: ReelRequest }) => request.downloads.map(d => (
+  <a key={d.format} href={d.url} style={{ ...blackButton, textDecoration: 'none' }}>
+    Download{request.downloads.length > 1 ? ` ${REEL_FORMATS.find(f => f.id === d.format)?.label.toLowerCase() ?? d.format}` : ''}
+  </a>
+))

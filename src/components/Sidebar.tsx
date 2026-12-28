@@ -14,6 +14,7 @@ import {
   Tags,
   Bell,
   UserPlus,
+  Clapperboard,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -34,7 +35,7 @@ type NavSection = {
 
 type Workspace = { id: string; name: string; type: string | null; role: string; active: boolean }
 
-type Notice = { id: string; organisation_id: string; match_id: string | null; title: string; body: string | null; created_at: string }
+type Notice = { id: string; kind: string; organisation_id: string; match_id: string | null; title: string; body: string | null; created_at: string }
 
 /** What a tagger sees: matches, players and the tagger. */
 const TAGGER_HREFS = new Set(['/performance/matches', '/performance/players', '/tagger'])
@@ -89,6 +90,7 @@ export default function Sidebar() {
   const [signingOut, setSigningOut] = useState(false)
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [switching, setSwitching] = useState(false)
+  const [hasHighlights, setHasHighlights] = useState(false) // highlight requests: Bala FC only
   const [notices, setNotices] = useState<Notice[]>([])
   const [bellOpen, setBellOpen] = useState(false)
   const active = workspaces.find(w => w.active) ?? null
@@ -118,7 +120,12 @@ export default function Sidebar() {
       const { data: ws, error: wsErr } = await supabase.rpc('my_workspaces')
       if (!wsErr && ws?.length) {
         setWorkspaces(ws as Workspace[])
-        setOrgName((ws as Workspace[]).find(w => w.active)?.name ?? null)
+        const current = (ws as Workspace[]).find(w => w.active)
+        setOrgName(current?.name ?? null)
+        if (current) {
+          const { data: org } = await supabase.from('organisations').select('slug').eq('id', current.id).maybeSingle()
+          setHasHighlights(org?.slug === 'bala-fc')
+        }
         return
       }
 
@@ -150,7 +157,7 @@ export default function Sidebar() {
     let cancelled = false
     async function load() {
       const { data, error } = await supabase.from('notifications')
-        .select('id, organisation_id, match_id, title, body, created_at')
+        .select('id, kind, organisation_id, match_id, title, body, created_at')
         .is('read_at', null).order('created_at', { ascending: false }).limit(20)
       if (!cancelled && !error) setNotices((data ?? []) as Notice[])
     }
@@ -176,7 +183,9 @@ export default function Sidebar() {
   async function openNotice(n: Notice) {
     const supabase = createClient()
     await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id)
-    const href = n.match_id ? `/tagger?match=${n.match_id}&tab=review` : '/'
+    const href = n.kind === 'highlight_requested' ? '/performance/highlights'
+      : n.kind === 'highlight_ready' ? '/performance/players'
+      : n.match_id ? `/tagger?match=${n.match_id}&tab=review` : '/'
     if (n.organisation_id !== active?.id) await switchTo(n.organisation_id, href)
     else { setNotices(ns => ns.filter(x => x.id !== n.id)); setBellOpen(false); router.push(href) }
   }
@@ -266,6 +275,9 @@ export default function Sidebar() {
       {/* Nav */}
       <nav style={{ flex: 1, padding: '12px 10px', overflowY: 'auto' }}>
         {NAV.map(section => ({ ...section, items: isTagger ? section.items.filter(i => TAGGER_HREFS.has(i.href)) : section.items }))
+          .map((section): NavSection => section.heading === 'Performance' && hasHighlights && !isTagger
+            ? { ...section, items: [...section.items, { label: 'Highlight requests', href: '/performance/highlights', icon: <Clapperboard size={iconSize} /> }] }
+            : section)
           .concat(canManageTeam ? [{ heading: 'Workspace', items: [{ label: 'Team & invites', href: '/team', icon: <UserPlus size={iconSize} /> }] }] : [])
           .filter(section => section.items.length > 0)
           .map((section, sIdx) => (

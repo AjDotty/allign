@@ -1,11 +1,10 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ratingColor } from '@/lib/vei/rating'
 import { buildTimeline, type TimelineEvent } from '@/lib/vei/timeline'
 import PlayerRadarChart from '../RadarChart'
-import HighlightRequest from './HighlightRequest'
-import ReelMaker, { reelClips } from './ReelMaker'
+import HighlightRequest, { ReelDownloads } from './HighlightRequest'
 import MatchTimeline from './MatchTimeline'
 import EventsAndClips from './EventsAndClips'
 import { Explained, card, fmtDate, mutedLabel } from './shared'
@@ -15,11 +14,11 @@ export type BalaMatch = {
   rating: number; volume: number | null; efficiency: number | null; impact: number | null
   isValid: boolean; minutes: number | null
 }
-export type BalaEvent = TimelineEvent & { id: string; matchId: string; subCategory: string | null; completed: boolean | null; clipUrl: string | null
-  /** match time covered by a clip cut in the tagger; null for other clips */
-  clipStart: number | null; clipEnd: number | null }
+export type BalaEvent = TimelineEvent & { id: string; matchId: string; subCategory: string | null; completed: boolean | null; clipUrl: string | null }
 export type BalaProfile = { finisher: number; creator: number; progressor: number; disruptor: number; security: number }
-export type ReelRequest = { id: string; matchId: string; formats: string[]; status: string; reelUrl: string | null; createdAt: string }
+export type ReelRequest = { id: string; matchId: string; formats: string[]; createdAt: string
+  /** finished videos; empty until the team has made them */
+  downloads: { format: string; url: string }[] }
 type Player = { id: string; name: string; shirtNumber: number | null; position: string | null; ageGroup: string | null }
 
 // Weights below mirror computeVEI (performance/matches/[id]/grade/actions.ts).
@@ -52,16 +51,14 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
 }) {
   const [matchId, setMatchId] = useState(matches[0]?.id ?? null)
   const [windowStart, setWindowStart] = useState<number | null>(null)
-  const [reel, setReel] = useState<'make' | 'ask' | null>(null)
-  const [askReason, setAskReason] = useState<string | null>(null)
-  const askTeam = useCallback((reason: string | null) => { setAskReason(reason); setReel('ask') }, [])
+  const [reelOpen, setReelOpen] = useState(false)
 
   const match = matches.find(m => m.id === matchId) ?? null
   const matchEvents = useMemo(() => events.filter(e => e.matchId === matchId), [events, matchId])
   const timeline = useMemo(() => buildTimeline(matchEvents), [matchEvents])
   const selected = timeline.find(w => w.start === windowStart) ?? null
 
-  const hasClips = useMemo(() => reelClips(matchEvents).length > 0, [matchEvents])
+  const matchRequests = requests.filter(r => r.matchId === matchId)
   const goals = events.filter(e => e.isGoal).length
 
   const bio = [
@@ -102,11 +99,12 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
             <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, lineHeight: 1.15 }}>{player.name}</h1>
             {match && matchEvents.length > 0 && (
-              <button type="button" onClick={() => (hasClips ? setReel('make') : askTeam(null))} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                {hasClips ? 'Create highlight reel' : 'Request highlight reel'}
+              <button type="button" onClick={() => setReelOpen(true)} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                Request highlight reel
               </button>
             )}
           </div>
+          <ReelStatus requests={matchRequests} />
           <div className="bala-bio">
             {bio.map(b => (
               <div key={b.label}>
@@ -226,15 +224,31 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
         )}
       </div>
 
-      {reel === 'make' && match && (
-        <ReelMaker playerName={player.name} match={match} events={matchEvents} onAskTeam={askTeam} onClose={() => setReel(r => (r === 'make' ? null : r))} />
-      )}
-      {reel === 'ask' && match && (
+      {reelOpen && match && (
         <HighlightRequest
-          playerId={player.id} match={match} events={matchEvents} reason={askReason}
-          previous={requests.filter(r => r.matchId === match.id)} onClose={() => setReel(null)}
+          playerId={player.id} match={match} events={matchEvents}
+          previous={matchRequests} onClose={() => setReelOpen(false)}
         />
       )}
+    </div>
+  )
+}
+
+/** Where this match's reels have got to, with the finished ones to download. */
+function ReelStatus({ requests }: { requests: ReelRequest[] }) {
+  const ready = requests.filter(r => r.downloads.length)
+  const waiting = requests.length - ready.length
+  if (!requests.length) return null
+  return (
+    <div style={{ background: '#F9FAFB', borderRadius: 10, padding: 16, marginBottom: 20, fontSize: 14 }}>
+      {ready.map(r => (
+        <div key={r.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+          <span style={{ flex: '1 1 200px' }}><strong>Your highlight reel is ready</strong> <span style={{ color: '#6B7280' }}>asked for {fmtDate(r.createdAt.slice(0, 10))}</span></span>
+          <ReelDownloads request={r} />
+        </div>
+      ))}
+      {waiting > 0 && <div style={{ color: '#6B7280' }}>{waiting === 1 ? 'Your highlight reel is being made.' : `${waiting} highlight reels are being made.`} It will appear here to download.</div>}
+      {ready.length > 0 && <div style={{ fontSize: 12, color: '#6B7280' }}>Other players may be in your video. Check with a parent or coach before posting it online.</div>}
     </div>
   )
 }
