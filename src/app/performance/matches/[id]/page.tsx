@@ -135,7 +135,7 @@ export default async function MatchDetailPage({
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)',
     }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
@@ -148,7 +148,7 @@ export default async function MatchDetailPage({
           </Link>
         </div>
 
-        <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+        <div className="m-stack" style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
 
           {/* ── Left column ── */}
           <div style={{ flex: '1 1 0%', minWidth: 0 }}>
@@ -164,7 +164,7 @@ export default async function MatchDetailPage({
                 paddingBottom: '24px', marginBottom: '24px',
                 display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap',
               }}>
-                <div style={{ fontSize: '30px', fontWeight: 700, color: '#111111', lineHeight: 1.1, flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '30px', fontWeight: 700, color: '#111111', lineHeight: 1.1, flex: '1 1 220px', minWidth: 0 }}>
                   {match.opponent}
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -216,14 +216,14 @@ export default async function MatchDetailPage({
             {/* Tabs */}
             <div style={{
               border: '1px solid #E5E7EB', borderRadius: '10px',
-              padding: '24px', background: '#FFFFFF',
+              padding: 'var(--card-pad, 24px)', background: '#FFFFFF',
             }}>
               <MatchTabs matchId={matchId} veiRows={veiRows} events={events} />
             </div>
           </div>
 
           {/* ── Right sidebar ── */}
-          <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+          <div className="m-side" style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
             {/* Stats block */}
             <div style={{

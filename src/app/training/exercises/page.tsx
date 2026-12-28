@@ -40,7 +40,7 @@ export default async function ExercisesPage() {
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)',
     }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 

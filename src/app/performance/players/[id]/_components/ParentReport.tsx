@@ -146,7 +146,7 @@ export default function ParentReport({
   const firstName = playerName.split(' ')[0]
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '640px', margin: '0 auto' }}>
 
         {/* Back */}

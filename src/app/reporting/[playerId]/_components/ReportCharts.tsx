@@ -27,7 +27,7 @@ export default function ReportCharts({
   avgVei: number
 }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+    <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
 
       {/* VEI Trend */}
       <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '20px' }}>

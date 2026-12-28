@@ -306,7 +306,7 @@ Return ONLY valid JSON, no markdown backticks:
     <>
       <style>{`@media print { nav, aside, button, .no-print { display: none !important; } }`}</style>
 
-      <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+      <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
 
           {/* Back + Print */}
@@ -353,7 +353,7 @@ Return ONLY valid JSON, no markdown backticks:
           </div>
 
           {/* Season stats row */}
-          <div style={{
+          <div className="two-col" style={{
             display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)',
             gap: '12px', marginBottom: '16px',
           }}>
@@ -386,7 +386,7 @@ Return ONLY valid JSON, no markdown backticks:
           {/* AI description cards */}
           {descriptions ? (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '16px' }}>
+              <div className="one-col" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '16px' }}>
                 {[
                   { label: 'Involvement', text: descriptions.volume },
                   { label: 'Quality', text: descriptions.efficiency },

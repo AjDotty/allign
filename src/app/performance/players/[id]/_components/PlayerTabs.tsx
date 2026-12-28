@@ -265,7 +265,7 @@ export default function PlayerTabs({
   if (viewType === 'young') {
     return (
       <div style={card}>
-        <div style={{ padding: '24px' }}>
+        <div style={{ padding: 'var(--card-pad, 24px)' }}>
           <YoungPlayerView
             playerName={currentPlayer.playerName}
             profile={profile}
@@ -290,8 +290,8 @@ export default function PlayerTabs({
 
       {/* ── (1) Summary ──────────────────────────────────────────────────────── */}
       <div style={card}>
-        <div style={{ padding: '24px' }}>
-          <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+        <div style={{ padding: 'var(--card-pad, 24px)' }}>
+          <div className="m-stack" style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
 
             {/* Left: VEI + sub-score sparklines */}
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -299,7 +299,7 @@ export default function PlayerTabs({
             </div>
 
             {/* Divider */}
-            <div style={{ width: '1px', background: '#E5E7EB', alignSelf: 'stretch', flexShrink: 0 }} />
+            <div className="m-hide" style={{ width: '1px', background: '#E5E7EB', alignSelf: 'stretch', flexShrink: 0 }} />
 
             {/* Right: Radar chart */}
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -422,7 +422,7 @@ export default function PlayerTabs({
         {/* Section header */}
         <div style={{
           padding: '18px 24px', borderBottom: '1px solid #E5E7EB',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center',
         }}>
           <div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#111111' }}>Pitch Map</div>
@@ -448,7 +448,7 @@ export default function PlayerTabs({
         </div>
 
         {/* Pitch map */}
-        <div style={{ padding: '24px' }}>
+        <div style={{ padding: 'var(--card-pad, 24px)' }}>
           <PitchMap events={pitchEvents} />
         </div>
       </div>
@@ -486,7 +486,7 @@ export default function PlayerTabs({
         {/* Section header */}
         <div style={{
           padding: '18px 24px', borderBottom: '1px solid #E5E7EB',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center',
         }}>
           <div style={{ fontSize: '14px', fontWeight: 700, color: '#111111' }}>Past Matches</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -515,10 +515,10 @@ export default function PlayerTabs({
           </div>
         </div>
 
-        <div style={{ padding: '24px' }}>
+        <div style={{ padding: 'var(--card-pad, 24px)' }}>
 
           {/* Stat cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '24px' }}>
+          <div className="two-col" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '24px' }}>
             {/* Season VEI */}
             <div className="stat-card" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '14px', textAlign: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '4px', marginBottom: '4px' }}>
@@ -577,7 +577,7 @@ export default function PlayerTabs({
 
           {/* Match table */}
           {visibleMatchRows.length > 0 ? (
-            <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
+            <div className="m-scroll" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
               {/* Header row */}
               <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr 75px 55px 65px 75px 60px 95px', background: '#F9FAFB', borderBottom: '1px solid #E5E7EB' }}>
                 {['Date', 'Opponent', 'Age Grp', 'VEI', 'Volume', 'Efficiency', 'Impact', 'Status'].map(h => (

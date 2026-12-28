@@ -83,7 +83,7 @@ export default function SessionTabs({
 
       {/* ── Overview ── */}
       {tab === 'overview' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+        <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
           <StatBlock value={totalPlayers} label="Total Players" />
           <StatBlock value={attended} label="Attended" />
           <StatBlock value={absent} label="Absent" />

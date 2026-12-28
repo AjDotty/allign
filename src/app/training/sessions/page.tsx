@@ -102,9 +102,9 @@ export default async function TrainingSessionsPage() {
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)',
     }}>
-      <div style={{
+      <div className="m-stack" style={{
         maxWidth: '1200px', margin: '0 auto',
         display: 'flex', gap: '32px', alignItems: 'flex-start',
       }}>
@@ -140,7 +140,7 @@ export default async function TrainingSessionsPage() {
         </div>
 
         {/* ── Right sidebar ── */}
-        <div style={{ width: '320px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+        <div className="m-side" style={{ width: '320px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
           {/* Stats block */}
           <div style={{

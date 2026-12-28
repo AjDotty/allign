@@ -143,7 +143,7 @@ export default function EventsTable({ events }: { events: MatchEventRow[] }) {
           All event types hidden — toggle a filter above
         </div>
       ) : (
-        <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
+        <div className="m-scroll" style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
           {/* Header */}
           <div style={{
             display: 'grid',

@@ -343,7 +343,7 @@ export default function NewMatchPage() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '720px', margin: '0 auto' }}>
 
         {/* Header */}
@@ -360,7 +360,7 @@ export default function NewMatchPage() {
         <div style={card}>
           <p style={sectionLabel}>Match Details</p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+          <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
             <div>
               <label style={fieldLabel}>Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} style={input} />
@@ -378,7 +378,7 @@ export default function NewMatchPage() {
           </div>
 
           {isLeague && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+            <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
               <div>
                 <label style={fieldLabel}>Home team</label>
                 <input type="text" value={homeTeam} onChange={e => setHomeTeam(e.target.value)} placeholder="e.g. GMFB FC" style={input} />
@@ -421,7 +421,7 @@ export default function NewMatchPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+          <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
             <div>
               <label style={fieldLabel}>Format</label>
               <input
@@ -466,7 +466,7 @@ export default function NewMatchPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {squad.map((s, i) => (
-                <div key={s.player.id} style={{
+                <div key={s.player.id} className="m-squad" style={{
                   display: 'flex', alignItems: 'center', gap: '12px',
                   opacity: s.included ? 1 : 0.4,
                 }}>
@@ -494,7 +494,7 @@ export default function NewMatchPage() {
                   </span>
 
                   {/* Position pills */}
-                  <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <div className="m-below" style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                     {POSITIONS.map(pos => (
                       <button
                         key={pos} type="button"
@@ -514,7 +514,7 @@ export default function NewMatchPage() {
 
                   {/* League: which team */}
                   {isLeague && (
-                    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                    <div className="m-below" style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                       {(['home', 'away'] as const).map(side => (
                         <button
                           key={side} type="button"

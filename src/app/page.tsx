@@ -125,7 +125,7 @@ export default async function DashboardPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
 
         {/* ── Header ── */}
@@ -139,7 +139,7 @@ export default async function DashboardPage() {
         </div>
 
         {/* ── Stat cards ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '32px' }}>
+        <div className="m-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '32px' }}>
           {([
             { label: 'Sessions This Month', value: sessionsThisMonth, href: '/training/sessions',   accent: '#111111' },
             { label: 'Matches This Month',  value: matchesThisMonth,  href: '/performance/matches', accent: '#6B7280' },
@@ -149,10 +149,10 @@ export default async function DashboardPage() {
               <div style={{
                 border: '1px solid #E5E7EB',
                 borderLeft: `4px solid ${card.accent}`,
-                borderRadius: '10px', padding: '24px',
+                borderRadius: '10px', padding: 'var(--stat-pad, 24px)', height: '100%',
                 background: '#FFFFFF', cursor: 'pointer',
               }}>
-                <div style={{ fontSize: '48px', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
+                <div style={{ fontSize: 'var(--stat-size, 48px)', fontWeight: 700, color: '#111111', lineHeight: 1 }}>
                   {card.value}
                 </div>
                 <div style={{
@@ -167,7 +167,7 @@ export default async function DashboardPage() {
         </div>
 
         {/* ── Two-column: Recent Sessions + Recent Matches ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '32px' }}>
+        <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '32px' }}>
 
           {/* Recent Sessions */}
           <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
@@ -260,7 +260,7 @@ export default async function DashboardPage() {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '14px', fontWeight: 500, color: '#111111' }}>
-                          vs {m.opponent}
+                          {/ v /i.test(m.opponent) ? '' : 'vs '}{m.opponent}
                         </span>
                         {m.home_away && (
                           <span style={{

@@ -12,15 +12,78 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* The app is white throughout, so it stays white when a phone or computer is in dark mode. */
 body {
+  color-scheme: light;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* App frame: fixed side menu on computers; a top bar with a slide-out menu on phones. */
+.app-main { margin-left: 240px; min-height: 100vh; }
+.app-main.no-sidebar { margin-left: 0; }
+.app-topbar, .app-backdrop { display: none; }
+
+@media (max-width: 767px) {
+  :root { --topbar: calc(56px + env(safe-area-inset-top)); }
+  .app-main { margin-left: 0; padding-top: var(--topbar); }
+  .app-main.no-sidebar { padding-top: 0; }
+  .app-topbar {
+    display: flex; align-items: center; gap: 8px;
+    position: fixed; inset: 0 0 auto 0; z-index: 30; height: var(--topbar);
+    padding: env(safe-area-inset-top) 8px 0; background: #ffffff; border-bottom: 1px solid #e5e7eb;
+  }
+  .app-sidebar {
+    width: min(280px, 85vw) !important; z-index: 50 !important;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    /* hidden, not just off-screen, so the keyboard and screen readers skip it */
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  .app-sidebar.open { transform: none; visibility: visible; }
+  .app-sidebar nav a { min-height: 44px; }
+  .app-backdrop.open { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, 0.4); border: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-sidebar { transition: none !important; } }
+
+/* Phone layout for the coach pages. Their sizes are set inline, hence !important.
+   m-stack: columns go on top of each other   m-side: the side column goes full width
+   one-col / two-col: grids drop to one or two columns   m-scroll: wide tables slide sideways */
+@media (max-width: 767px) {
+  :root { --menu-width: 0px; --page-pad: 16px; --card-pad: 14px; --stat-pad: 14px 12px; --stat-size: 32px; }
+  .m-stack { flex-direction: column; align-items: stretch !important; gap: 20px !important; }
+  .m-stack > * { flex: none !important; width: 100% !important; }
+  .m-side { position: static !important; }
+  .m-first { order: -1; }
+  .one-col { grid-template-columns: minmax(0, 1fr) !important; }
+  .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .m-stats { gap: 8px !important; }
+  .m-hide { display: none !important; }
+  .m-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .m-tight { gap: 10px !important; padding: 12px !important; }
+  /* Player header: the score drops under the name */
+  .m-head { flex-wrap: wrap; }
+  .m-head > :nth-child(2) { flex: 1 1 calc(100% - 90px) !important; }
+  .m-head > :nth-child(3) { text-align: left !important; }
+  .m-scroll { overflow-x: auto !important; }
+  .m-scroll > * { min-width: 640px; }
+
+  /* Picking a squad: name and tick box on the first line, position buttons underneath */
+  .m-squad { flex-wrap: wrap; gap: 8px 12px !important; padding-bottom: 12px; border-bottom: 1px solid #f3f4f6; }
+  .m-squad > span:nth-child(3) { flex: 1 1 calc(100% - 130px) !important; }
+  .m-squad > .m-below { order: 1; }
+  .m-squad .m-below button { min-height: 36px; padding: 0 14px !important; }
+
+  /* Reports list: each player becomes a card */
+  .m-report { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; padding: 16px !important; }
+  .m-report > * { grid-column: span 2; }
+  .m-report > :first-child { grid-column: 1 / -1; }
+  .m-report > :nth-last-child(-n + 2) { grid-column: span 3; }
+  .m-report button { width: 100%; min-height: 44px; }
+  .m-report [data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 500; color: #6b7280; }
+
+  /* iPhones zoom the page when a box with smaller text is tapped */
+  .app-main :is(input, select, textarea) { font-size: 16px !important; }
+  .app-main :is(input, select, textarea) { max-width: 100%; }
 }

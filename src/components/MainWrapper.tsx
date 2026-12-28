@@ -11,7 +11,7 @@ export default function MainWrapper({ children }: { children: React.ReactNode })
   )
 
   return (
-    <main style={{ marginLeft: noSidebar ? 0 : '240px', minHeight: '100vh' }}>
+    <main className={noSidebar ? 'app-main no-sidebar' : 'app-main'}>
       {children}
     </main>
   )

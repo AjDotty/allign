@@ -70,10 +70,10 @@ export default async function MatchesPage() {
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)',
     }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+        <div className="m-stack" style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
 
           {/* ── Left column ── */}
           <div style={{ flex: '1 1 0%', minWidth: 0 }}>
@@ -106,7 +106,7 @@ export default async function MatchesPage() {
           </div>
 
           {/* ── Right sidebar ── */}
-          <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+          <div className="m-side" style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
             {/* Stats block */}
             <div style={{

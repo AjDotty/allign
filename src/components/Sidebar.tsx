@@ -14,6 +14,9 @@ import {
   Tags,
   Bell,
   UserPlus,
+  Clapperboard,
+  Menu,
+  X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -34,7 +37,7 @@ type NavSection = {
 
 type Workspace = { id: string; name: string; type: string | null; role: string; active: boolean }
 
-type Notice = { id: string; organisation_id: string; match_id: string | null; title: string; body: string | null; created_at: string }
+type Notice = { id: string; kind: string; organisation_id: string; match_id: string | null; title: string; body: string | null; created_at: string }
 
 /** What a tagger sees: matches, players and the tagger. */
 const TAGGER_HREFS = new Set(['/performance/matches', '/performance/players', '/tagger'])
@@ -78,6 +81,8 @@ const NAV: NavSection[] = [
 const HIDDEN_PATHS = ['/login', '/signup']
 const HIDDEN_PREFIXES = ['/reporting/parents/', '/join/', '/auth/']
 
+const iconButton: React.CSSProperties = { width: 44, height: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', padding: 0, border: 'none', background: 'none', color: '#111111', cursor: 'pointer' }
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function Sidebar() {
@@ -89,14 +94,21 @@ export default function Sidebar() {
   const [signingOut, setSigningOut] = useState(false)
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [switching, setSwitching] = useState(false)
+  const [hasHighlights, setHasHighlights] = useState(false) // highlight requests: Bala FC only
   const [notices, setNotices] = useState<Notice[]>([])
   const [bellOpen, setBellOpen] = useState(false)
+  // Phones only: the page the slide-out menu was opened on, so going to another page closes it.
+  const [menuOn, setMenuOn] = useState<string | null>(null)
+  const menuOpen = menuOn === pathname
   const active = workspaces.find(w => w.active) ?? null
   const role = active?.role ?? null
   const isTagger = role === 'tagger'
   const canManageTeam = role === 'owner' || role === 'admin'
+  // The sidebar stays mounted across the login page, so load again once signed in.
+  const signedOut = HIDDEN_PATHS.includes(pathname)
 
   useEffect(() => {
+    if (signedOut) return
     async function fetchUser() {
       const supabase = createClient()
 
@@ -118,7 +130,12 @@ export default function Sidebar() {
       const { data: ws, error: wsErr } = await supabase.rpc('my_workspaces')
       if (!wsErr && ws?.length) {
         setWorkspaces(ws as Workspace[])
-        setOrgName((ws as Workspace[]).find(w => w.active)?.name ?? null)
+        const current = (ws as Workspace[]).find(w => w.active)
+        setOrgName(current?.name ?? null)
+        if (current) {
+          const { data: org } = await supabase.from('organisations').select('slug').eq('id', current.id).maybeSingle()
+          setHasHighlights(org?.slug === 'bala-fc')
+        }
         return
       }
 
@@ -142,15 +159,16 @@ export default function Sidebar() {
     }
 
     fetchUser()
-  }, [])
+  }, [signedOut])
 
   // Notifications (e.g. a tagger submitted a match): on load, every minute and when the tab regains focus.
   useEffect(() => {
+    if (signedOut) return
     const supabase = createClient()
     let cancelled = false
     async function load() {
       const { data, error } = await supabase.from('notifications')
-        .select('id, organisation_id, match_id, title, body, created_at')
+        .select('id, kind, organisation_id, match_id, title, body, created_at')
         .is('read_at', null).order('created_at', { ascending: false }).limit(20)
       if (!cancelled && !error) setNotices((data ?? []) as Notice[])
     }
@@ -158,7 +176,14 @@ export default function Sidebar() {
     const timer = setInterval(load, 60_000)
     window.addEventListener('focus', load)
     return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', load) }
-  }, [])
+  }, [signedOut])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOn(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   async function switchTo(id: string, then?: string) {
     if (switching) return
@@ -176,20 +201,22 @@ export default function Sidebar() {
   async function openNotice(n: Notice) {
     const supabase = createClient()
     await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id)
-    const href = n.match_id ? `/tagger?match=${n.match_id}&tab=review` : '/'
+    const href = n.kind === 'highlight_requested' ? '/performance/highlights'
+      : n.kind === 'highlight_ready' ? '/performance/players'
+      : n.match_id ? `/tagger?match=${n.match_id}&tab=review` : '/'
     if (n.organisation_id !== active?.id) await switchTo(n.organisation_id, href)
     else { setNotices(ns => ns.filter(x => x.id !== n.id)); setBellOpen(false); router.push(href) }
   }
 
   // Hide on auth pages and public routes
-  if (HIDDEN_PATHS.includes(pathname)) return null
+  if (signedOut) return null
   if (HIDDEN_PREFIXES.some(p => pathname.startsWith(p))) return null
 
   async function handleSignOut() {
     setSigningOut(true)
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/login')
+    window.location.assign('/login') // full reload, so nothing of this account is left on screen
   }
 
   // Active: exact match for /, prefix match for everything else
@@ -199,7 +226,16 @@ export default function Sidebar() {
   }
 
   return (
-    <div style={{
+    <>
+    <header className="app-topbar">
+      <button type="button" aria-label={`Open menu${notices.length && !isTagger ? ` (${notices.length} unread)` : ''}`} aria-expanded={menuOpen} onClick={() => setMenuOn(pathname)} style={{ ...iconButton, display: 'flex', position: 'relative' }}>
+        <Menu size={22} />
+        {notices.length > 0 && !isTagger && <span aria-hidden style={{ position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: '50%', background: '#EF4444' }} />}
+      </button>
+      <span style={{ fontSize: 17, fontWeight: 700, color: '#111111' }}>Allign</span>
+    </header>
+    <button type="button" aria-label="Close menu" tabIndex={-1} className={menuOpen ? 'app-backdrop open' : 'app-backdrop'} onClick={() => setMenuOn(null)} />
+    <div className={menuOpen ? 'app-sidebar open' : 'app-sidebar'} style={{
       position: 'fixed', top: 0, left: 0, bottom: 0,
       width: '240px', zIndex: 40,
       background: '#FFFFFF',
@@ -231,6 +267,7 @@ export default function Sidebar() {
               )}
             </button>
           )}
+          <button type="button" aria-label="Close menu" onClick={() => setMenuOn(null)} className="flex md:hidden" style={{ ...iconButton, margin: '-10px -10px 0 4px' }}><X size={20} /></button>
         </div>
 
         {bellOpen && (
@@ -266,6 +303,9 @@ export default function Sidebar() {
       {/* Nav */}
       <nav style={{ flex: 1, padding: '12px 10px', overflowY: 'auto' }}>
         {NAV.map(section => ({ ...section, items: isTagger ? section.items.filter(i => TAGGER_HREFS.has(i.href)) : section.items }))
+          .map((section): NavSection => section.heading === 'Performance' && hasHighlights && !isTagger
+            ? { ...section, items: [...section.items, { label: 'Highlight requests', href: '/performance/highlights', icon: <Clapperboard size={iconSize} /> }] }
+            : section)
           .concat(canManageTeam ? [{ heading: 'Workspace', items: [{ label: 'Team & invites', href: '/team', icon: <UserPlus size={iconSize} /> }] }] : [])
           .filter(section => section.items.length > 0)
           .map((section, sIdx) => (
@@ -371,5 +411,6 @@ export default function Sidebar() {
         </button>
       </div>
     </div>
+    </>
   )
 }

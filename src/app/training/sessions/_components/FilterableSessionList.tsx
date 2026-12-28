@@ -155,6 +155,7 @@ export default function FilterableSessionList({
         <div style={{ textAlign: 'center', padding: '80px 0' }}>
           <p style={{ color: '#6B7280', fontSize: '15px', margin: '0 0 20px 0' }}>No sessions found</p>
           <Link href="/training/sessions/new" style={{
+            display: 'inline-block',
             background: '#111111', color: '#FFFFFF', padding: '10px 20px',
             borderRadius: '8px', fontSize: '14px', fontWeight: 500, textDecoration: 'none',
           }}>
