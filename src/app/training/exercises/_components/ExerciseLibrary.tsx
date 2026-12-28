@@ -136,7 +136,7 @@ export default function ExerciseLibrary({
 
   return (
     <>
-      <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+      <div className="m-stack" style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
 
         {/* ── Left column ── */}
         <div style={{ flex: '1 1 0%', minWidth: 0 }}>
@@ -182,7 +182,7 @@ export default function ExerciseLibrary({
               </button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               {filtered.map(e => (
                 <ExerciseCard key={e.id} exercise={e} />
               ))}
@@ -191,7 +191,7 @@ export default function ExerciseLibrary({
         </div>
 
         {/* ── Right sidebar ── */}
-        <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+        <div className="m-side m-first" style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
           {/* Stats block */}
           <div style={{

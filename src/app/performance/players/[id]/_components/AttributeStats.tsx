@@ -197,6 +197,7 @@ export default function AttributeStats({
 
       {/* KPI card grid */}
       <div
+        className="two-col"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',

@@ -121,6 +121,7 @@ export default function MatchTabs({
                   onMouseLeave={() => setHoveredId(null)}
                 >
                 <div
+                  className="m-tight"
                   style={{
                     border: '1px solid #E5E7EB', borderRadius: '10px',
                     padding: '16px 20px',
@@ -140,7 +141,7 @@ export default function MatchTabs({
                   </div>
 
                   {/* Avatar */}
-                  <div style={{
+                  <div className="m-hide" style={{
                     width: '36px', height: '36px', borderRadius: '9999px', flexShrink: 0,
                     background: color,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -157,7 +158,7 @@ export default function MatchTabs({
                     }}>
                       {row.shirtNumber != null ? `${row.shirtNumber} · ` : ''}{row.playerName}
                     </div>
-                    <div style={{ fontSize: '11px', color: '#9CA3AF', display: 'flex', gap: '10px' }}>
+                    <div style={{ fontSize: '11px', color: '#9CA3AF', display: 'flex', flexWrap: 'wrap', gap: '0 10px' }}>
                       <span>Vol {fmt1dp(row.volumeScore)}</span>
                       <span>Eff {fmt1dp(row.efficiencyScore)}</span>
                       <span>Imp {fmt1dp(row.impactScore)}</span>
@@ -189,9 +190,9 @@ export default function MatchTabs({
                   {/* Valid badge */}
                   <div style={{ flexShrink: 0 }}>
                     {row.isValid ? (
-                      <span style={{ fontSize: '12px', color: '#22C55E', fontWeight: 600 }}>✓ Valid</span>
+                      <span style={{ fontSize: '12px', color: '#22C55E', fontWeight: 600 }}>✓<span className="m-sr"> Valid</span></span>
                     ) : (
-                      <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>✗ Invalid</span>
+                      <span style={{ fontSize: '12px', color: '#EF4444', fontWeight: 600 }}>✗<span className="m-sr"> Invalid</span></span>
                     )}
                   </div>
                 </div>

@@ -368,7 +368,7 @@ export default async function PlayerProfilePage({
   const orgName = org?.name ?? 'Organisation'
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
         {/* Back */}
@@ -378,7 +378,7 @@ export default async function PlayerProfilePage({
           </Link>
         </div>
 
-        <div style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
+        <div className="m-stack" style={{ display: 'flex', gap: '32px', alignItems: 'flex-start' }}>
 
           {/* ── Left column ── */}
           <div style={{ flex: '1 1 0%', minWidth: 0 }}>
@@ -390,7 +390,7 @@ export default async function PlayerProfilePage({
             <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', padding: '24px', background: '#FFFFFF', marginBottom: '16px' }}>
 
               {/* Top row: avatar + info + VEI score */}
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '20px', marginBottom: '16px' }}>
+              <div className="m-head" style={{ display: 'flex', alignItems: 'flex-start', gap: '20px', marginBottom: '16px' }}>
                 {/* Avatar with coloured ring + rank badge */}
                 <div style={{ position: 'relative', flexShrink: 0 }}>
                   <div style={{
@@ -499,7 +499,7 @@ export default async function PlayerProfilePage({
 
           {/* ── Right sidebar — hidden for young player view ── */}
           {viewType !== 'young' && (
-          <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+          <div className="m-side" style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
             {/* Black stats block */}
             <div style={{ background: '#111111', color: '#FFFFFF', borderRadius: '10px', padding: '24px', marginBottom: '12px' }}>

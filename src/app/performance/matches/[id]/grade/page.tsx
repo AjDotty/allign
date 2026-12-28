@@ -1,7 +1,7 @@
 'use client'
 
 import { ratingColor } from '@/lib/vei/rating'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -180,6 +180,7 @@ export default function GradePage() {
   const [veiError, setVeiError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   // Selected event for left-column editor
+  const editorRef = useRef<HTMLDivElement>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const [savedFlash, setSavedFlash] = useState(false)
 
@@ -466,7 +467,7 @@ export default function GradePage() {
     : '…'
 
   return (
-    <div style={{ minHeight: '100vh', background: '#FFFFFF', fontFamily: 'Inter, sans-serif', padding: '32px 32px 100px' }}>
+    <div style={{ minHeight: '100vh', background: '#FFFFFF', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px) var(--page-pad, 32px) 100px' }}>
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
         {/* Header */}
@@ -478,10 +479,10 @@ export default function GradePage() {
         </div>
 
         {/* Two-column layout */}
-        <div style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
+        <div className="m-stack" style={{ display: 'flex', gap: '24px', alignItems: 'flex-start' }}>
 
           {/* ── Left column: Event editor ── */}
-          <div style={{ flex: '0 0 52%', minWidth: 0, position: 'sticky', top: '24px' }}>
+          <div ref={editorRef} className="m-side" style={{ scrollMarginTop: '72px', flex: '0 0 52%', minWidth: 0, position: 'sticky', top: '24px' }}>
 
             {/* Editor panel */}
             {!selectedEvent && !showAddForm ? (
@@ -490,7 +491,7 @@ export default function GradePage() {
                 border: '1px solid #E5E7EB', borderRadius: '10px', padding: '48px 24px',
                 background: '#FFFFFF', textAlign: 'center',
               }}>
-                <div style={{ fontSize: '32px', marginBottom: '12px', opacity: 0.3 }}>←</div>
+                <div style={{ fontSize: '32px', marginBottom: '12px', opacity: 0.3 }} className="m-hide">←</div>
                 <p style={{ color: '#9CA3AF', fontSize: '14px', margin: 0 }}>
                   Select an event from the list to review and edit
                 </p>
@@ -833,7 +834,11 @@ export default function GradePage() {
                           return (
                             <button
                               key={ev.id}
-                              onClick={() => { setSelectedEventId(ev.id); setShowAddForm(false) }}
+                              onClick={() => {
+                                setSelectedEventId(ev.id); setShowAddForm(false)
+                                // On phones the editor sits above the list, so bring it into view
+                                if (window.innerWidth < 768) editorRef.current?.scrollIntoView({ behavior: 'smooth' })
+                              }}
                               style={{
                                 display: 'flex', alignItems: 'center', gap: '8px',
                                 width: '100%', padding: '8px 0', background: 'none',
@@ -888,16 +893,16 @@ export default function GradePage() {
 
       {/* ── Fixed bottom bar ── */}
       <div style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0,
+        position: 'fixed', bottom: 0, left: 'var(--menu-width, 240px)', right: 0,
         background: '#FFFFFF', borderTop: '1px solid #E5E7EB',
-        padding: '14px 32px', zIndex: 50,
+        padding: '14px var(--page-pad, 32px) calc(14px + env(safe-area-inset-bottom))', zIndex: 25, gap: '12px',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       }}>
         <Link href={`/performance/matches/${matchId}`} style={{ fontSize: '14px', color: '#6B7280', textDecoration: 'none' }}>
           ← Back to Match
         </Link>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
-          <span style={{ fontSize: '13px', color: '#6B7280' }}>
+          <span className="m-hide" style={{ fontSize: '13px', color: '#6B7280' }}>
             {events.length} events across {new Set(events.map(e => e.player_id)).size} players
           </span>
           {veiError && !veiResults && (
@@ -909,7 +914,7 @@ export default function GradePage() {
           disabled={!canComputeVEI || computing}
           title={!canComputeVEI ? 'Log at least one event to compute VEI' : undefined}
           style={{
-            padding: '10px 20px', borderRadius: '8px',
+            padding: '10px 20px', borderRadius: '8px', whiteSpace: 'nowrap',
             background: canComputeVEI && !computing ? '#111111' : '#9CA3AF',
             color: '#FFFFFF', fontWeight: 600, fontSize: '14px',
             cursor: canComputeVEI && !computing ? 'pointer' : 'not-allowed',

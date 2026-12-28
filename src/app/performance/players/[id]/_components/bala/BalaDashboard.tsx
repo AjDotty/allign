@@ -39,7 +39,7 @@ const SCORES = [
 ] as const
 
 const TRAITS = [
-  { key: 'finisher', title: 'Finisher', what: 'Scoring threat', text: 'Goals (40%), big chances (35%) and shot quality (25%).' },
+  { key: 'finisher', title: 'Finisher', what: 'Being a goal threat', text: 'Goals (40%), big chances (35%) and shot quality (25%).' },
   { key: 'creator', title: 'Creator', what: 'Making things happen', text: 'Pass quality (40%), actions in the attacking third (30%) and big chances (30%).' },
   { key: 'progressor', title: 'Progressor', what: 'Moving the team forward', text: 'Carry quality (35%), dribble quality (35%) and how involved you are (30%).' },
   { key: 'disruptor', title: 'Disruptor', what: 'Stopping the opposition', text: 'Number of key defensive actions (45%), how good they were (35%) and shots taken (20%).' },
@@ -223,7 +223,7 @@ function PlayingStyle({ profile, average }: { profile: BalaProfile | null; avera
         <p className="bala-sub">This chart appears after your first match with a full score.</p>
       ) : (
         <>
-          <p className="bala-sub">Across all your matches, you’re strongest as a <strong style={{ color: '#111111' }}>{best.title.toLowerCase()}</strong>.</p>
+          <p className="bala-sub">Your biggest strength across all your matches is <strong style={{ color: '#111111' }}>{best.what.toLowerCase()}</strong>.</p>
           <PlayerRadarChart
             size={280} fixedScale selectedDimension={trait.title} onDimensionClick={setPicked}
             data={TRAITS.map(t => ({ dimension: t.title, value: profile[t.key], avg: average?.[t.key] ?? 0 }))}

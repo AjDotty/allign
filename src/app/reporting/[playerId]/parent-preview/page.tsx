@@ -396,7 +396,7 @@ NO-COMPARISON RULE: Never compare this player to other players, to squad ranking
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '680px', margin: '0 auto' }}>
         <div style={{ marginBottom: '24px' }}>
           <Link href={`/reporting/${playerId}`} style={{ fontSize: '13px', color: '#6B7280', textDecoration: 'none' }}>← Back to report</Link>

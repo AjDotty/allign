@@ -110,9 +110,9 @@ export default async function SessionDetailPage({
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)',
     }}>
-      <div style={{
+      <div className="m-stack" style={{
         maxWidth: '1200px', margin: '0 auto',
         display: 'flex', gap: '32px', alignItems: 'flex-start',
       }}>
@@ -186,7 +186,7 @@ export default async function SessionDetailPage({
         </div>
 
         {/* ── Right sidebar ── */}
-        <div style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
+        <div className="m-side m-first" style={{ width: '300px', flexShrink: 0, position: 'sticky', top: '24px' }}>
 
           {/* Back link */}
           <Link href="/training/sessions" style={{

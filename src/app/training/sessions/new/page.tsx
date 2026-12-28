@@ -315,7 +315,7 @@ export default function NewSessionPage() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '720px', margin: '0 auto' }}>
 
         {/* Header */}
@@ -331,7 +331,7 @@ export default function NewSessionPage() {
         {/* ── Section 1: Session Details ── */}
         <div style={card}>
           <p style={sectionLabel}>Session Details</p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
+          <div className="two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
             <div>
               <label style={fieldLabel}>Date</label>
               <input type="date" value={date} onChange={e => setDate(e.target.value)} style={input} />
@@ -518,7 +518,7 @@ export default function NewSessionPage() {
                     <div style={{ fontSize: '14px', fontWeight: 500, color: '#111111', marginBottom: '8px' }}>
                       {e.exercise.name}
                     </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div className="m-stack" style={{ display: 'flex', gap: '8px' }}>
                       <input
                         type="number" min={0}
                         value={e.duration_minutes}

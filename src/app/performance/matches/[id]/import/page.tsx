@@ -530,7 +530,7 @@ export default function ImportPage() {
 
   if (loading) {
     return (
-      <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+      <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto', color: '#9CA3AF', fontSize: '14px' }}>
           Loading…
         </div>
@@ -545,7 +545,7 @@ export default function ImportPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '760px', margin: '0 auto' }}>
 
         {/* Header */}
@@ -664,7 +664,7 @@ export default function ImportPage() {
 
               {/* Table */}
               <div style={{
-                maxHeight: '55vh', overflowY: 'auto',
+                maxHeight: '55vh', overflow: 'auto',
                 border: '1px solid #E5E7EB', borderRadius: '8px',
               }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>

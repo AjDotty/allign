@@ -137,6 +137,7 @@ export default function KPICards({
 
   return (
     <div
+      className="two-col"
       style={{
         display: 'grid',
         gridTemplateColumns: `repeat(${columns}, 1fr)`,

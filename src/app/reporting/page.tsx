@@ -99,7 +99,7 @@ export default async function ReportingPage() {
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: '32px' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'var(--page-pad, 32px)' }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
 
         {/* Header */}
@@ -118,7 +118,7 @@ export default async function ReportingPage() {
         ) : (
           <div style={{ border: '1px solid #E5E7EB', borderRadius: '10px', overflow: 'hidden' }}>
             {/* Table header */}
-            <div style={{
+            <div className="m-hide" style={{
               display: 'grid',
               gridTemplateColumns: '1fr 80px 90px 90px 140px 140px',
               gap: '12px', padding: '12px 20px',
@@ -146,6 +146,7 @@ export default async function ReportingPage() {
               return (
                 <div
                   key={player.id}
+                  className="m-report"
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr 80px 90px 90px 140px 140px',
@@ -189,19 +190,19 @@ export default async function ReportingPage() {
                   </div>
 
                   {/* Avg VEI */}
-                  <div>
+                  <div data-label="Avg VEI">
                     <span style={{ fontSize: '16px', fontWeight: 700, color: '#111111' }}>
                       {avgVei !== null ? avgVei.toFixed(1) : '—'}
                     </span>
                   </div>
 
                   {/* Matches */}
-                  <div style={{ fontSize: '14px', color: '#111111', fontWeight: 500 }}>
+                  <div data-label="Matches" style={{ fontSize: '14px', color: '#111111', fontWeight: 500 }}>
                     {matchesPlayed > 0 ? matchesPlayed : '—'}
                   </div>
 
                   {/* Attendance */}
-                  <div style={{ fontSize: '14px', color: '#111111', fontWeight: 500 }}>
+                  <div data-label="Attendance" style={{ fontSize: '14px', color: '#111111', fontWeight: 500 }}>
                     {attendanceRate !== null ? `${attendanceRate}%` : '—'}
                   </div>
 

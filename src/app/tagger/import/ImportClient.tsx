@@ -67,7 +67,7 @@ export default function ImportClient({ matches, venues, orgName, initialMatchId,
   const canImport = !!ok && ok.events.length > 0 && !!matchId && (!needsReplace || replace) && !busy && done === null
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', padding: '32px', fontFamily: 'Inter, sans-serif', color: '#111' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', padding: 'var(--page-pad, 32px)', fontFamily: 'Inter, sans-serif', color: '#111' }}>
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 20 }}>
           <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>Import tags</h1>
@@ -111,7 +111,7 @@ export default function ImportClient({ matches, venues, orgName, initialMatchId,
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 12, marginTop: 16 }}>
+          <div className="one-col" style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 12, marginTop: 16 }}>
             <div>
               <div style={label}>2 · Match</div>
               <select value={matchId} onChange={e => {

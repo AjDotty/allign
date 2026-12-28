@@ -53,7 +53,7 @@ export default function TeamClient({ workspaceId, workspaceName, members, invite
   const pending = invites.filter(i => !i.accepted_at)
 
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', padding: 32, fontFamily: 'Inter, sans-serif', color: '#111' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', padding: 'var(--page-pad, 32px)', fontFamily: 'Inter, sans-serif', color: '#111' }}>
       <div style={{ maxWidth: 760, margin: '0 auto' }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 4px' }}>Team</h1>
         <p style={{ fontSize: 14, color: '#6B7280', margin: '0 0 24px' }}>People in <strong style={{ color: '#111' }}>{workspaceName}</strong>. Invite links only work for the email address they’re made for.</p>
@@ -77,7 +77,7 @@ export default function TeamClient({ workspaceId, workspaceName, members, invite
             <div style={label}>Waiting to join</div>
             {pending.map(i => (
               <div key={i.id} style={row}>
-                <span style={{ flex: 1, minWidth: 0 }}>{i.email} <span style={{ color: '#9CA3AF' }}>· {ROLE_LABEL[i.role] ?? i.role}</span></span>
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{i.email} <span style={{ color: '#9CA3AF' }}>· {ROLE_LABEL[i.role] ?? i.role}</span></span>
                 <button type="button" onClick={() => void copy(i.token)} style={ghost}>{copied === i.token ? 'Copied ✓' : 'Copy link'}</button>
                 <button type="button" onClick={() => void revoke(i.id)} style={{ ...ghost, color: '#EF4444' }}>Revoke</button>
               </div>
@@ -89,7 +89,7 @@ export default function TeamClient({ workspaceId, workspaceName, members, invite
           <div style={label}>Members</div>
           {members.map(m => (
             <div key={m.id} style={row}>
-              <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                 <strong>{m.name ?? m.email ?? 'Unknown'}</strong>{m.isYou ? ' (you)' : ''}
                 {m.email && m.name ? <span style={{ color: '#9CA3AF' }}> · {m.email}</span> : null}
               </span>
