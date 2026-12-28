@@ -97,8 +97,11 @@ export default function Sidebar() {
   const role = active?.role ?? null
   const isTagger = role === 'tagger'
   const canManageTeam = role === 'owner' || role === 'admin'
+  // The sidebar stays mounted across the login page, so load again once signed in.
+  const signedOut = HIDDEN_PATHS.includes(pathname)
 
   useEffect(() => {
+    if (signedOut) return
     async function fetchUser() {
       const supabase = createClient()
 
@@ -149,10 +152,11 @@ export default function Sidebar() {
     }
 
     fetchUser()
-  }, [])
+  }, [signedOut])
 
   // Notifications (e.g. a tagger submitted a match): on load, every minute and when the tab regains focus.
   useEffect(() => {
+    if (signedOut) return
     const supabase = createClient()
     let cancelled = false
     async function load() {
@@ -165,7 +169,7 @@ export default function Sidebar() {
     const timer = setInterval(load, 60_000)
     window.addEventListener('focus', load)
     return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', load) }
-  }, [])
+  }, [signedOut])
 
   async function switchTo(id: string, then?: string) {
     if (switching) return
@@ -191,14 +195,14 @@ export default function Sidebar() {
   }
 
   // Hide on auth pages and public routes
-  if (HIDDEN_PATHS.includes(pathname)) return null
+  if (signedOut) return null
   if (HIDDEN_PREFIXES.some(p => pathname.startsWith(p))) return null
 
   async function handleSignOut() {
     setSigningOut(true)
     const supabase = createClient()
     await supabase.auth.signOut()
-    router.push('/login')
+    window.location.assign('/login') // full reload, so nothing of this account is left on screen
   }
 
   // Active: exact match for /, prefix match for everything else
