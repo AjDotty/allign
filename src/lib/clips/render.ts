@@ -186,16 +186,16 @@ function coverVeoMark(ctx: CanvasRenderingContext2D, patch: HTMLCanvasElement, l
   ctx.drawImage(patch, x, y)
 }
 
-/** The Allign logo with its name underneath, centred on a point */
+/** The Allign logo with its name underneath, centred on a point: white and see-through */
 function drawWatermark(ctx: CanvasRenderingContext2D, logo: HTMLImageElement, x: number, y: number) {
   const h = 118
   const w = (h * logo.naturalWidth) / logo.naturalHeight
   ctx.save()
-  ctx.globalAlpha = 0.95
+  ctx.globalAlpha = 0.55
+  ctx.shadowColor = 'rgba(0,0,0,0.45)' // keeps it readable on bright grass
+  ctx.shadowBlur = 6
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(logo, x - w / 2, y - 84, w, h)
-  ctx.shadowColor = 'rgba(0,0,0,0.7)'
-  ctx.shadowBlur = 8
   ctx.font = '700 38px Inter, Arial, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
