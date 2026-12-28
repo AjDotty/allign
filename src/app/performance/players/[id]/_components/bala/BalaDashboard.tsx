@@ -1,10 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ratingColor } from '@/lib/vei/rating'
 import { buildTimeline, type TimelineEvent } from '@/lib/vei/timeline'
 import PlayerRadarChart from '../RadarChart'
 import HighlightRequest from './HighlightRequest'
+import ReelMaker, { reelClips } from './ReelMaker'
 import MatchTimeline from './MatchTimeline'
 import EventsAndClips from './EventsAndClips'
 import { Explained, card, fmtDate, mutedLabel } from './shared'
@@ -14,7 +15,9 @@ export type BalaMatch = {
   rating: number; volume: number | null; efficiency: number | null; impact: number | null
   isValid: boolean; minutes: number | null
 }
-export type BalaEvent = TimelineEvent & { id: string; matchId: string; subCategory: string | null; completed: boolean | null; clipUrl: string | null }
+export type BalaEvent = TimelineEvent & { id: string; matchId: string; subCategory: string | null; completed: boolean | null; clipUrl: string | null
+  /** match time covered by a clip cut in the tagger; null for other clips */
+  clipStart: number | null; clipEnd: number | null }
 export type BalaProfile = { finisher: number; creator: number; progressor: number; disruptor: number; security: number }
 export type ReelRequest = { id: string; matchId: string; formats: string[]; status: string; reelUrl: string | null; createdAt: string }
 type Player = { id: string; name: string; shirtNumber: number | null; position: string | null; ageGroup: string | null }
@@ -49,15 +52,16 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
 }) {
   const [matchId, setMatchId] = useState(matches[0]?.id ?? null)
   const [windowStart, setWindowStart] = useState<number | null>(null)
-  const [reelOpen, setReelOpen] = useState(false)
+  const [reel, setReel] = useState<'make' | 'ask' | null>(null)
+  const [askReason, setAskReason] = useState<string | null>(null)
+  const askTeam = useCallback((reason: string | null) => { setAskReason(reason); setReel('ask') }, [])
 
   const match = matches.find(m => m.id === matchId) ?? null
   const matchEvents = useMemo(() => events.filter(e => e.matchId === matchId), [events, matchId])
   const timeline = useMemo(() => buildTimeline(matchEvents), [matchEvents])
   const selected = timeline.find(w => w.start === windowStart) ?? null
 
-  const lastMatch = matches[0] ?? null
-  const lastMatchEvents = useMemo(() => events.filter(e => e.matchId === lastMatch?.id), [events, lastMatch])
+  const hasClips = useMemo(() => reelClips(matchEvents).length > 0, [matchEvents])
   const goals = events.filter(e => e.isGoal).length
 
   const bio = [
@@ -97,9 +101,9 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
         <section style={card} aria-label="Player information">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
             <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, lineHeight: 1.15 }}>{player.name}</h1>
-            {lastMatch && (
-              <button type="button" onClick={() => setReelOpen(true)} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                Request highlight reel
+            {match && matchEvents.length > 0 && (
+              <button type="button" onClick={() => (hasClips ? setReel('make') : askTeam(null))} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                {hasClips ? 'Create highlight reel' : 'Request highlight reel'}
               </button>
             )}
           </div>
@@ -222,10 +226,13 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
         )}
       </div>
 
-      {reelOpen && lastMatch && (
+      {reel === 'make' && match && (
+        <ReelMaker playerName={player.name} match={match} events={matchEvents} onAskTeam={askTeam} onClose={() => setReel(r => (r === 'make' ? null : r))} />
+      )}
+      {reel === 'ask' && match && (
         <HighlightRequest
-          playerId={player.id} match={lastMatch} events={lastMatchEvents}
-          previous={requests.filter(r => r.matchId === lastMatch.id)} onClose={() => setReelOpen(false)}
+          playerId={player.id} match={match} events={matchEvents} reason={askReason}
+          previous={requests.filter(r => r.matchId === match.id)} onClose={() => setReel(null)}
         />
       )}
     </div>

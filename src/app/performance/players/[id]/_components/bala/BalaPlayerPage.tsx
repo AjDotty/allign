@@ -44,7 +44,7 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
       .eq('player_id', playerId).order('created_at', { ascending: false }),
     // Separate query for the same reason: without the private_clips migration only this one fails.
     supabase.from('match_events')
-      .select('id, clip_path')
+      .select('id, clip_path, clip_start, clip_end')
       .eq('player_id', playerId).eq('organisation_id', organisationId)
       .not('clip_path', 'is', null).eq('clip_hidden', false),
   ])
@@ -64,6 +64,8 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
       if (url) clipUrls.set(c.id as string, url)
     }
   }
+
+  const clipTimes = new Map(clipRows.map(c => [c.id as string, { start: numOrNull(c.clip_start), end: numOrNull(c.clip_end) }]))
 
   const teamByMatch = new Map((lineupRes.data ?? []).map(l => [l.match_id as string, l.team as string | null]))
 
@@ -98,6 +100,8 @@ export default async function BalaPlayerPage({ playerId, organisationId, orgName
     isHvDef: e.is_hv_def ?? null,
     timestampSeconds: numOrNull(e.timestamp_seconds),
     clipUrl: clipUrls.get(e.id) ?? e.clip_url ?? null,
+    clipStart: clipUrls.has(e.id) ? clipTimes.get(e.id)?.start ?? null : null,
+    clipEnd: clipUrls.has(e.id) ? clipTimes.get(e.id)?.end ?? null : null,
   }))
 
   const keys = ['finisher', 'creator', 'progressor', 'disruptor', 'security'] as const
