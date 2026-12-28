@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react'
 
-export const card: React.CSSProperties = { border: '1px solid #E5E7EB', borderRadius: 10, background: '#FFFFFF', padding: 24, marginBottom: 20 }
+export const card: React.CSSProperties = { border: '1px solid #E5E7EB', borderRadius: 10, background: '#FFFFFF', padding: 'var(--card-pad, 24px)', marginBottom: 'var(--card-gap, 20px)' }
 
 export const mutedLabel: React.CSSProperties = { fontSize: 11, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.05em' }
 
@@ -32,7 +32,7 @@ export function Explained({ title, summary, children }: { title: React.ReactNode
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#111111' }}>{title}</div>
         <button
-          type="button" aria-expanded={open} aria-controls={id} aria-label={`What does ${typeof title === 'string' ? title : 'this'} mean?`}
+          type="button" className="bala-help" aria-expanded={open} aria-controls={id} aria-label={`What does ${typeof title === 'string' ? title : 'this'} mean?`}
           onClick={() => setOpen(o => !o)}
           style={{ width: 24, height: 24, flexShrink: 0, borderRadius: '50%', border: '1px solid #D1D5DB', background: open ? '#111111' : '#FFFFFF', color: open ? '#FFFFFF' : '#6B7280', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}
         >?</button>

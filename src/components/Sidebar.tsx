@@ -15,6 +15,8 @@ import {
   Bell,
   UserPlus,
   Clapperboard,
+  Menu,
+  X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -79,6 +81,8 @@ const NAV: NavSection[] = [
 const HIDDEN_PATHS = ['/login', '/signup']
 const HIDDEN_PREFIXES = ['/reporting/parents/', '/join/', '/auth/']
 
+const iconButton: React.CSSProperties = { width: 44, height: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center', padding: 0, border: 'none', background: 'none', color: '#111111', cursor: 'pointer' }
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function Sidebar() {
@@ -93,6 +97,9 @@ export default function Sidebar() {
   const [hasHighlights, setHasHighlights] = useState(false) // highlight requests: Bala FC only
   const [notices, setNotices] = useState<Notice[]>([])
   const [bellOpen, setBellOpen] = useState(false)
+  // Phones only: the page the slide-out menu was opened on, so going to another page closes it.
+  const [menuOn, setMenuOn] = useState<string | null>(null)
+  const menuOpen = menuOn === pathname
   const active = workspaces.find(w => w.active) ?? null
   const role = active?.role ?? null
   const isTagger = role === 'tagger'
@@ -171,6 +178,13 @@ export default function Sidebar() {
     return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', load) }
   }, [signedOut])
 
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOn(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
   async function switchTo(id: string, then?: string) {
     if (switching) return
     setSwitching(true)
@@ -212,7 +226,16 @@ export default function Sidebar() {
   }
 
   return (
-    <div style={{
+    <>
+    <header className="app-topbar">
+      <button type="button" aria-label={`Open menu${notices.length && !isTagger ? ` (${notices.length} unread)` : ''}`} aria-expanded={menuOpen} onClick={() => setMenuOn(pathname)} style={{ ...iconButton, display: 'flex', position: 'relative' }}>
+        <Menu size={22} />
+        {notices.length > 0 && !isTagger && <span aria-hidden style={{ position: 'absolute', top: 9, right: 9, width: 8, height: 8, borderRadius: '50%', background: '#EF4444' }} />}
+      </button>
+      <span style={{ fontSize: 17, fontWeight: 700, color: '#111111' }}>Allign</span>
+    </header>
+    <button type="button" aria-label="Close menu" tabIndex={-1} className={menuOpen ? 'app-backdrop open' : 'app-backdrop'} onClick={() => setMenuOn(null)} />
+    <div className={menuOpen ? 'app-sidebar open' : 'app-sidebar'} style={{
       position: 'fixed', top: 0, left: 0, bottom: 0,
       width: '240px', zIndex: 40,
       background: '#FFFFFF',
@@ -244,6 +267,7 @@ export default function Sidebar() {
               )}
             </button>
           )}
+          <button type="button" aria-label="Close menu" onClick={() => setMenuOn(null)} className="flex md:hidden" style={{ ...iconButton, margin: '-10px -10px 0 4px' }}><X size={20} /></button>
         </div>
 
         {bellOpen && (
@@ -387,5 +411,6 @@ export default function Sidebar() {
         </button>
       </div>
     </div>
+    </>
   )
 }

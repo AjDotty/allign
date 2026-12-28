@@ -91,6 +91,23 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
           .bala-bio { grid-template-columns: repeat(2, 1fr); }
         }
         @media (max-width: 860px) { .bala { padding: 16px; } }
+        .bala-help { position: relative; }
+        .bala-help::after { content: ''; position: absolute; inset: -10px; } /* finger-sized without looking it */
+        @media (max-width: 767px) {
+          .bala { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); --card-pad: 16px; --card-gap: 12px; }
+          .bala-overview { gap: 0; }
+          .bala-request, .bala-match, .bala-match select, .bala-downloads a { width: 100%; }
+          .bala-request, .bala-match select, .bala-downloads a { min-height: 44px; }
+          .bala-downloads a { display: flex; align-items: center; justify-content: center; }
+          .bala select, .bala textarea { font-size: 16px !important; } /* smaller makes iPhones zoom in */
+          .bala-pills button, .bala [role=group] button { min-height: 40px; }
+          .bala-clip button { width: 44px; height: 44px; padding: 0 !important; }
+          .bala-stats { grid-template-columns: repeat(3, 1fr) !important; padding: 16px !important; }
+          /* the page itself scrolls, with the playing clip kept in view above the list */
+          .bala-list { max-height: none !important; }
+          .bala-clip.has-clip { position: sticky; top: calc(var(--topbar) + 8px); z-index: 2; background: #FFFFFF; box-shadow: 0 0 0 8px #FFFFFF; border-radius: 10px; }
+        }
+        @media (max-width: 767px) and (max-height: 560px) { .bala-clip.has-clip { position: static; } }
       `}</style>
       <div className="bala-inner">
 
@@ -99,7 +116,7 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
             <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0, lineHeight: 1.15 }}>{player.name}</h1>
             {match && matchEvents.length > 0 && (
-              <button type="button" onClick={() => setReelOpen(true)} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button type="button" className="bala-request" onClick={() => setReelOpen(true)} style={{ background: '#111111', color: '#FFFFFF', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Request highlight reel
               </button>
             )}
@@ -122,7 +139,7 @@ export default function BalaDashboard({ player, orgName, matches, events, profil
         ) : (
           <>
             {/* ── Which match ── */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div className="bala-match" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
               <label htmlFor="bala-match" style={mutedLabel}>Match</label>
               <select
                 id="bala-match" value={match.id}
@@ -242,7 +259,7 @@ function ReelStatus({ requests }: { requests: ReelRequest[] }) {
   return (
     <div style={{ background: '#F9FAFB', borderRadius: 10, padding: 16, marginBottom: 20, fontSize: 14 }}>
       {ready.map(r => (
-        <div key={r.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+        <div key={r.id} className="bala-downloads" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 8 }}>
           <span style={{ flex: '1 1 200px' }}><strong>Your highlight reel is ready</strong> <span style={{ color: '#6B7280' }}>asked for {fmtDate(r.createdAt.slice(0, 10))}</span></span>
           <ReelDownloads request={r} />
         </div>

@@ -43,7 +43,7 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
     <>
       <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 14px' }}>Match stats and clips</h2>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 12, background: '#111111', color: '#FFFFFF', borderRadius: 10, padding: 20, marginBottom: 20 }}>
+      <div className="bala-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 12, background: '#111111', color: '#FFFFFF', borderRadius: 10, padding: 20, marginBottom: 20 }}>
         {stats.map(s => (
           <div key={s.type}>
             <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{s.total}</div>
@@ -59,7 +59,7 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+      <div className="bala-pills" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
         <button type="button" aria-pressed={type === null} onClick={() => setType(null)} style={pill(type === null)}>All</button>
         {types.map(t => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)} style={pill(type === t)}>{ACTION_LABELS[t]}</button>)}
         {window && (
@@ -71,7 +71,7 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
 
       <div className="bala-events">
         {/* Events */}
-        <div style={{ border: '1px solid #E5E7EB', borderRadius: 10, maxHeight: 480, overflowY: 'auto' }}>
+        <div className="bala-list" style={{ border: '1px solid #E5E7EB', borderRadius: 10, maxHeight: 480, overflowY: 'auto' }}>
           {shown.length === 0 ? (
             <div style={{ padding: 32, textAlign: 'center', fontSize: 13, color: '#6B7280' }}>No actions here.</div>
           ) : shown.map(e => {
@@ -99,7 +99,7 @@ export default function EventsAndClips({ events, window, onClearWindow }: { even
         </div>
 
         {/* Clip */}
-        <div className="bala-clip">
+        <div className={active?.clipUrl ? 'bala-clip has-clip' : 'bala-clip'}>
           {active?.clipUrl ? (
             <div style={{ border: '1px solid #E5E7EB', borderRadius: 10, overflow: 'hidden' }}>
               <video key={active.id} src={active.clipUrl} onError={() => setFailedUrl(active.clipUrl)} controls playsInline preload="metadata" style={{ width: '100%', aspectRatio: '16/9', background: '#000000', display: 'block' }} />

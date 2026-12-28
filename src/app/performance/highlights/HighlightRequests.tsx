@@ -47,7 +47,7 @@ async function loadClips(db: Db, matchId: string, playerId: string): Promise<Ree
 export default function HighlightRequests({ organisationId, matches }: { organisationId: string; matches: RequestMatch[] }) {
   const [busy, setBusy] = useState<string | null>(null) // one match at a time
   return (
-    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 32, color: '#111111' }}>
+    <div style={{ background: '#FFFFFF', minHeight: '100vh', fontFamily: 'Inter, sans-serif', padding: 'clamp(12px, 4vw, 32px)', color: '#111111' }}>
       <div style={{ maxWidth: 860, margin: '0 auto' }}>
         <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>Highlight requests</h1>
         <p style={{ fontSize: 14, color: '#6B7280', margin: '8px 0 24px', lineHeight: 1.5 }}>

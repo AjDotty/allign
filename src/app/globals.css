@@ -24,3 +24,30 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* App frame: fixed side menu on computers; a top bar with a slide-out menu on phones. */
+.app-main { margin-left: 240px; min-height: 100vh; }
+.app-main.no-sidebar { margin-left: 0; }
+.app-topbar, .app-backdrop { display: none; }
+
+@media (max-width: 767px) {
+  :root { --topbar: calc(56px + env(safe-area-inset-top)); }
+  .app-main { margin-left: 0; padding-top: var(--topbar); }
+  .app-main.no-sidebar { padding-top: 0; }
+  .app-topbar {
+    display: flex; align-items: center; gap: 8px;
+    position: fixed; inset: 0 0 auto 0; z-index: 30; height: var(--topbar);
+    padding: env(safe-area-inset-top) 8px 0; background: #ffffff; border-bottom: 1px solid #e5e7eb;
+  }
+  .app-sidebar {
+    width: min(280px, 85vw) !important; z-index: 50 !important;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    /* hidden, not just off-screen, so the keyboard and screen readers skip it */
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  .app-sidebar.open { transform: none; visibility: visible; }
+  .app-sidebar nav a { min-height: 44px; }
+  .app-backdrop.open { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, 0.4); border: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-sidebar { transition: none !important; } }

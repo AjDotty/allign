@@ -85,7 +85,7 @@ export default async function PlayersPage() {
   return (
     <div style={{
       background: '#FFFFFF', minHeight: '100vh',
-      fontFamily: 'Inter, sans-serif', padding: '32px',
+      fontFamily: 'Inter, sans-serif', padding: 'clamp(16px, 4vw, 32px)',
     }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
 
@@ -132,7 +132,7 @@ export default async function PlayersPage() {
                 {/* Player grid */}
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(180px, calc(50% - 6px)), 1fr))',
                   gap: '12px',
                 }}>
                   {grouped[group].map(player => (

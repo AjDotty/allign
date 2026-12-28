@@ -29,13 +29,13 @@ export function ReelDialog({ title, subtitle, onClose, children }: {
       onClick={e => { if (e.target === dialog.current) close() }}
       style={{ margin: 'auto', padding: 0, border: 'none', borderRadius: 10, width: 'min(560px, calc(100vw - 24px))', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', color: '#111111', background: '#FFFFFF' }}
     >
-      <div style={{ padding: 24 }}>
+      <div style={{ padding: 'var(--card-pad, 24px)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <h2 id="reel-title" style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{title}</h2>
             <div style={{ fontSize: 13, color: '#6B7280', marginTop: 4 }}>{subtitle}</div>
           </div>
-          <button type="button" aria-label="Close" onClick={close} style={{ border: 'none', background: 'none', fontSize: 18, color: '#6B7280', cursor: 'pointer', alignSelf: 'flex-start' }}>✕</button>
+          <button type="button" aria-label="Close" onClick={close} style={{ width: 44, height: 44, margin: '-10px -12px 0 0', flexShrink: 0, border: 'none', background: 'none', fontSize: 18, color: '#6B7280', cursor: 'pointer', alignSelf: 'flex-start' }}>✕</button>
         </div>
         {children}
       </div>
