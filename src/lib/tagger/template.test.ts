@@ -31,7 +31,7 @@ function ev(over: Partial<TagEvent>): TagEvent {
 
 test('Allign template keeps the Metrica keys for the VEI codes', () => {
   const keys = Object.fromEntries(T.codes.filter(c => c.key).map(c => [c.action, c.key]))
-  assert.deepEqual(keys, { Dribble: 'd', Carry: 'c', Shot: 's', Pass: 'p', Tackle: 't', Interception: 'i', Header: 'h' })
+  assert.deepEqual(keys, { Dribble: 'd', Carry: 'c', Shot: 's', Pass: 'p', Tackle: 't', Interception: 'i', Header: 'h', Recovery: 'r' })
   assert.equal(T.successKey, 'q')
   assert.equal(T.failKey, 'w')
   assert.deepEqual(templateProblems(T), [])
@@ -63,7 +63,7 @@ test('the Allign template leaves out Metrica phase codes (a plain Metrica import
   const names = new Set(T.codes.map(c => c.action))
   for (const p of PHASE_CODES) assert.ok(!names.has(p), p)
   assert.ok(base.template.codes.some(c => c.action === 'Attack'))
-  assert.equal(T.codes.length, base.template.codes.length - PHASE_CODES.length)
+  assert.equal(T.codes.length, base.template.codes.length - PHASE_CODES.length + 1) // plus Recovery
 })
 
 test('a Metrica download of the Allign template gives the same tagger template', () => {

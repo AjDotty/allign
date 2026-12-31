@@ -183,7 +183,11 @@ export const PHASE_CODES = ['Attack', 'Defense', 'Off Trans', 'Def Trans', 'Set 
 export function allignTemplate(baseTemplateJson: unknown): Template {
   const t = templateFromMetrica(baseTemplateJson, 'Allign VEI').template
   const phase = new Set(PHASE_CODES.map(c => c.toLowerCase()))
-  return { ...t, codes: t.codes.filter(c => !phase.has(c.action.toLowerCase())) }
+  const codes = t.codes.filter(c => !phase.has(c.action.toLowerCase()))
+  // Loose balls get their own button, so they stop being tagged as interceptions.
+  const at = codes.findIndex(c => c.action === 'Interception')
+  codes.splice(at + 1, 0, { action: 'Recovery', key: 'r', color: '#0d9488', preRoll: 5, postRoll: 3, hasEnd: false })
+  return { ...t, codes }
 }
 
 // ─── Labels on events ────────────────────────────────────────────────────────

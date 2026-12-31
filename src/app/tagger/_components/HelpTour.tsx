@@ -34,7 +34,7 @@ function steps(isTagger: boolean, keys: { success: string; fail: string }): Step
     {
       title: '3. Tag each action',
       target: 'codes',
-      body: <>When something happens, press its key: <K>P</K> pass, <K>S</K> shot, <K>D</K> dribble, <K>C</K> carry, <K>T</K> tackle, <K>I</K> interception, <K>H</K> header. Or click the button. Every tag saves automatically.</>,
+      body: <>When something happens, press its key: <K>P</K> pass, <K>S</K> shot, <K>D</K> dribble, <K>C</K> carry, <K>T</K> tackle, <K>I</K> interception, <K>H</K> header, <K>R</K> recovery. Or click the button. Every tag saves automatically. For defending: <strong>interception</strong> cuts out an opponent’s pass, <strong>tackle</strong> takes the ball off an opponent, <strong>clearance</strong> gets it out of danger without finding a team-mate, and <strong>recovery</strong> picks up a loose ball.</>,
     },
     {
       title: '4. Which team?',

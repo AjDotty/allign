@@ -36,6 +36,11 @@ export type VeiBuild = {
 
 const VEI_CODE = new Map(Object.entries(VEI_EVENT_TYPES).map(([code, type]) => [code.toLowerCase(), { code, type }]))
 
+// Tag templates use plural names for some codes (e.g. “Clearances”).
+for (const [plural, code] of [['tackles', 'tackle'], ['interceptions', 'interception'], ['clearances', 'clearance']]) {
+  VEI_CODE.set(plural, VEI_CODE.get(code)!)
+}
+
 /** Thirds from the pitch position when the coach didn't tag them (x runs own goal → opponent goal). */
 const ATT_THIRD = 200 / 3
 const DEF_THIRD = 100 / 3
@@ -58,7 +63,12 @@ export function buildVeiRows(
     if (!ctx.lineupIds.has(e.player_id)) notInLineup++
 
     const labels = e.labels.map(splitLabel)
-    const subCategory = labels.find(l => l.group && subCatGroups.has(l.group))?.label ?? ''
+    // Defensive actions are high value without the tagger saying so. Picking up a loose
+    // ball (Recovery) counts as defending, but isn't high value.
+    const recovery = vei.code === 'Recovery'
+    const defensive = vei.type === 'defensive_action' && !recovery
+    const subCategory = labels.find(l => l.group && subCatGroups.has(l.group))?.label
+      ?? (defensive ? 'HV Defensive Action' : recovery ? 'Recovery' : '')
     const context = new Set(labels.filter(l => l.group === VEI_GROUPS.context).map(l => l.label))
     const flag = (name: keyof typeof VEI_CONTEXT_FLAGS) => context.has(name)
 
@@ -77,7 +87,7 @@ export function buildVeiRows(
       attacking_third: flag('Attacking Third') || (e.x !== null && e.x >= ATT_THIRD),
       is_defensive_third: flag('Defensive Third') || (e.x !== null && e.x <= DEF_THIRD),
       is_big_chance: flag('Is Big Chance') || subCategory === 'Big Chance',
-      is_hv_def: flag('Is HV Def') || subCategory === 'HV Defensive Action',
+      is_hv_def: !recovery && (defensive || flag('Is HV Def') || subCategory === 'HV Defensive Action'),
       is_goal: flag('Is Goal'),
     })
   }
