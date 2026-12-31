@@ -5,6 +5,7 @@ import MatchTabs, { type VeiRow } from './_components/MatchTabs'
 import { LineupButton } from '@/components/LineupEditor'
 import { RATING_COLUMNS, matchRating } from '@/lib/vei/rating'
 import { type EventItem } from './_components/MatchEventList'
+import PassingCard from './_components/PassingCard'
 import MetricaDownloadButton from '../_components/MetricaDownloadButton'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -220,6 +221,8 @@ export default async function MatchDetailPage({
             }}>
               <MatchTabs matchId={matchId} veiRows={veiRows} events={events} />
             </div>
+
+            <PassingCard matchId={matchId} />
           </div>
 
           {/* ── Right sidebar ── */}
