@@ -13,7 +13,7 @@ export const DIFFICULTY_WEIGHTS: Record<string, number> = {
   'Shot Off Target': 0.9, 'Header Shot': 1.0, 'Shot on Target': 1.1,
   'Big Chance': 1.3, 'Clearance': 0.8, 'Aerial Duel': 0.9,
   'Block': 1.0, 'Tackle': 1.1, 'Interception': 1.2,
-  'HV Defensive Action': 1.4, 'Pass': 0.8, 'Shot': 1.0,
+  'HV Defensive Action': 1.4, 'Recovery': 0.8, 'Pass': 0.8, 'Shot': 1.0,
   'Dribble': 1.0, 'Carry': 1.0, 'Header': 1.0,
 }
 
@@ -24,6 +24,7 @@ export const VEI_EVENT_TYPES: Record<string, string> = {
   'Interception': 'defensive_action', 'Header': 'shot',
   'Clearance': 'defensive_action', 'Block': 'defensive_action',
   'HV Defensive Action': 'defensive_action',
+  'Recovery': 'defensive_action',
 }
 
 /** Metrica import behaviour: unknown codes are treated as passes. */

@@ -63,10 +63,12 @@ export function buildVeiRows(
     if (!ctx.lineupIds.has(e.player_id)) notInLineup++
 
     const labels = e.labels.map(splitLabel)
-    // Every defensive action is high value, so the tagger doesn't have to say so.
-    const defensive = vei.type === 'defensive_action'
+    // Defensive actions are high value without the tagger saying so. Picking up a loose
+    // ball (Recovery) counts as defending, but isn't high value.
+    const recovery = vei.code === 'Recovery'
+    const defensive = vei.type === 'defensive_action' && !recovery
     const subCategory = labels.find(l => l.group && subCatGroups.has(l.group))?.label
-      ?? (defensive ? 'HV Defensive Action' : '')
+      ?? (defensive ? 'HV Defensive Action' : recovery ? 'Recovery' : '')
     const context = new Set(labels.filter(l => l.group === VEI_GROUPS.context).map(l => l.label))
     const flag = (name: keyof typeof VEI_CONTEXT_FLAGS) => context.has(name)
 
@@ -85,7 +87,7 @@ export function buildVeiRows(
       attacking_third: flag('Attacking Third') || (e.x !== null && e.x >= ATT_THIRD),
       is_defensive_third: flag('Defensive Third') || (e.x !== null && e.x <= DEF_THIRD),
       is_big_chance: flag('Is Big Chance') || subCategory === 'Big Chance',
-      is_hv_def: defensive || flag('Is HV Def') || subCategory === 'HV Defensive Action',
+      is_hv_def: !recovery && (defensive || flag('Is HV Def') || subCategory === 'HV Defensive Action'),
       is_goal: flag('Is Goal'),
     })
   }
